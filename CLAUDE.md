@@ -1,3 +1,7 @@
+> **13 Dec 2026: this repo is being rebuilt as ESG Rating Desk on branch `claude/project-thread-n7zuxo`.**
+> Follow docs/ESG_RATING_DESK_BRIEF.md for that work. Main stays the live EV app until Nikhil approves a merge.
+> The EV brief below is kept for reference until the EV files are retired.
+
 # EV Decision Desk — build brief for Claude Code
 
 PromptEd 2026 entry (CSITM IIM Bangalore, Professional Track). Solo author: Nikhil, XIME Bengaluru.
