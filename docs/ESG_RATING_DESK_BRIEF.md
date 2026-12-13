@@ -28,6 +28,8 @@ If any default changes, stop and update this table before writing code.
   40/30/30; three gates (2+ controversies → max 50; not assured → max 75; KPI blank → max 45); transition bonus
   (+0.35 per renewable % above 40); noise N(0, 5) instead of N(0, 3). Full method: docs/rater_methodology.md.
 - **Data:** many office-sector firms report LTIFR = 0; office firms leave LTIFR blank more often.
+- **13 Dec (Nikhil):** all nine BRSR Core attributes with headline indicators: 22 columns added (37 inputs in all).
+  Rater A and B score some of them. Best tree depth moved from 7 to 6; all 7 checks still pass.
 
 ## 1. Working rules (non-negotiable)
 

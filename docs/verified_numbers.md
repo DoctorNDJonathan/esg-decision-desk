@@ -10,49 +10,49 @@ Unless stated, the model is a decision tree regressor at the best validation dep
 
 | # | Check | Result | Pass |
 | --- | --- | --- | --- |
-| 1 | Rater A mean ~55, SD ~15, 35-45% at or above 60 | mean 55.0, SD 15.01, 37.7% at or above 60 | yes |
-| 2 | corr(A, B) 0.45-0.65; shortlists overlap no more than ~70% | corr 0.534; 71.7% of A's shortlist (226) also on B's (271); next year corr 0.3999, overlap 62.8% | yes |
-| 3 | Validation RMSE lowest at depth 4-7; depth 15 train R2 > 0.95, validation clearly lower | best depth 7 (val RMSE 8.5443, R2 0.6725); depth 15 train R2 0.9997, val R2 0.5753 | yes |
-| 4 | Leak: validation near-perfect, next year falls sharply | with leak val R2 0.9247 (RMSE 4.0958) vs 0.6725 without; next year R2 0.1051 vs 0.8312; next-year shortlist accuracy 57.0% vs 92.5% | yes |
-| 5 | Raw GHG intensity strong pooled, weak within sector | log GHG vs score: pooled r -0.5223 (R2 0.2728); within sector r -0.2435 (R2 0.0769); sector alone R2 0.3002 | yes |
-| 6 | Renewables > 60% under-predicted next year | 38 companies; mean error (actual - predicted) 3.99 vs 0.14 for the rest (gap 3.85); Rater A rewards their extra renewables by 2.88 points, the tree by 0.0 | yes |
-| 7 | Fill with 0 visibly worse than median + flag | tree val RMSE 9.546 vs 8.5443; linear 8.7844 vs 7.2908 | yes |
+| 1 | Rater A mean ~55, SD ~15, 35-45% at or above 60 | mean 55.0, SD 15.01, 36.7% at or above 60 | yes |
+| 2 | corr(A, B) 0.45-0.65; shortlists overlap no more than ~70% | corr 0.5403; 73.6% of A's shortlist (220) also on B's (269); next year corr 0.3946, overlap 60.5% | yes |
+| 3 | Validation RMSE lowest at depth 4-7; depth 15 train R2 > 0.95, validation clearly lower | best depth 6 (val RMSE 9.0006, R2 0.6462); depth 15 train R2 1.0, val R2 0.5228 | yes |
+| 4 | Leak: validation near-perfect, next year falls sharply | with leak val R2 0.9154 (RMSE 4.3999) vs 0.6462 without; next year R2 0.1757 vs 0.7584; next-year shortlist accuracy 57.0% vs 88.0% | yes |
+| 5 | Raw GHG intensity strong pooled, weak within sector | log GHG vs score: pooled r -0.5314 (R2 0.2823); within sector r -0.2359 (R2 0.0715); sector alone R2 0.3103 | yes |
+| 6 | Renewables > 60% under-predicted next year | 38 companies; mean error (actual - predicted) 5.53 vs -0.48 for the rest (gap 6.02); Rater A rewards their extra renewables by 2.94 points, the tree by 0.0 | yes |
+| 7 | Fill with 0 visibly worse than median + flag | tree val RMSE 10.0354 vs 9.0006; linear 9.1735 vs 7.5822 | yes |
 
 ## Models compared (validation / next year)
 
 | Model | Val RMSE | Val R2 | Next RMSE | Next R2 | Next shortlist accuracy |
 | --- | --- | --- | --- | --- | --- |
-| Mean baseline | 14.936 | -0.0007 | 18.8556 | -0.0358 | 57.0% |
-| Linear regression | 7.2908 | 0.7616 | 9.141 | 0.7566 | 88.0% |
-| Decision tree, depth 7 | 8.5443 | 0.6725 | 7.6109 | 0.8312 | 92.5% |
-| Linear + leak | 3.5788 | 0.9425 | 16.1285 | 0.2421 | 62.5% |
-| Tree depth 7 + leak | 4.0958 | 0.9247 | 17.5262 | 0.1051 | 57.0% |
+| Mean baseline | 15.1377 | -0.0008 | 18.4689 | -0.0333 | 57.0% |
+| Linear regression | 7.5822 | 0.7489 | 9.3624 | 0.7345 | 90.0% |
+| Decision tree, depth 6 | 9.0006 | 0.6462 | 8.9311 | 0.7584 | 88.0% |
+| Linear + leak | 3.7678 | 0.938 | 15.4722 | 0.2748 | 66.0% |
+| Tree depth 6 + leak | 4.3999 | 0.9154 | 16.4959 | 0.1757 | 57.0% |
 
 ## Missing-value options (validation RMSE)
 
 | Option | Tree | Linear | Training rows |
 | --- | --- | --- | --- |
-| Drop rows | 9.8379 | 9.0099 | 353 |
-| Fill 0 | 9.546 | 8.7844 | 450 |
-| Median | 10.9101 | 8.7338 | 450 |
-| Median + flag | 8.5443 | 7.2908 | 450 |
+| Drop rows | 9.5492 | 9.0628 | 353 |
+| Fill 0 | 10.0354 | 9.1735 | 450 |
+| Median | 11.5647 | 9.1416 | 450 |
+| Median + flag | 9.0006 | 7.5822 | 450 |
 
 ## Depth curve (decision tree, min leaf 1)
 
 | Depth | Train R2 | Val RMSE | Val R2 |
 | --- | --- | --- | --- |
-| 1 | 0.428 | 12.2531 | 0.3265 |
-| 2 | 0.574 | 10.7096 | 0.4855 |
-| 3 | 0.6964 | 10.1453 | 0.5383 |
-| 4 | 0.7681 | 9.1392 | 0.6253 |
-| 5 | 0.8278 | 9.0271 | 0.6345 |
-| 6 | 0.8746 | 8.5601 | 0.6713 |
-| 7 | 0.9052 | 8.5443 | 0.6725 |
-| 8 | 0.9367 | 9.7241 | 0.5758 |
-| 9 | 0.9597 | 9.42 | 0.6019 |
-| 10 | 0.9763 | 9.7063 | 0.5774 |
-| 11 | 0.9886 | 9.6043 | 0.5862 |
-| 12 | 0.9946 | 9.7027 | 0.5777 |
-| 13 | 0.9974 | 9.6288 | 0.5841 |
-| 14 | 0.9987 | 9.9776 | 0.5534 |
-| 15 | 0.9997 | 9.7298 | 0.5753 |
+| 1 | 0.4279 | 12.4383 | 0.3243 |
+| 2 | 0.574 | 11.1471 | 0.4573 |
+| 3 | 0.6986 | 10.3703 | 0.5303 |
+| 4 | 0.7717 | 9.76 | 0.584 |
+| 5 | 0.8409 | 9.5367 | 0.6028 |
+| 6 | 0.8822 | 9.0006 | 0.6462 |
+| 7 | 0.9161 | 9.2744 | 0.6243 |
+| 8 | 0.9459 | 9.4902 | 0.6066 |
+| 9 | 0.9707 | 10.0065 | 0.5627 |
+| 10 | 0.9867 | 10.3108 | 0.5357 |
+| 11 | 0.996 | 10.385 | 0.529 |
+| 12 | 0.9986 | 10.154 | 0.5497 |
+| 13 | 0.9997 | 10.3028 | 0.5364 |
+| 14 | 1.0 | 10.3195 | 0.5349 |
+| 15 | 1.0 | 10.4531 | 0.5228 |

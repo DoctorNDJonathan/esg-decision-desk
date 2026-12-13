@@ -47,7 +47,7 @@ def r3(features):
     return f"features = {list(features)!r}"
 
 
-def r4(kind, depth=7, min_leaf=1):
+def r4(kind, depth=6, min_leaf=1):
     est = {"baseline": 'DummyRegressor(strategy="mean")',
            "linear": "LinearRegression()",
            "tree": f"DecisionTreeRegressor(max_depth={depth}, min_samples_leaf={min_leaf}, random_state={C.SEED})"}[kind]
@@ -92,5 +92,5 @@ print("Rater A shortlist:", (nxt[target] >= {C.CUTOFF}).sum(), "| also on Rater 
 def full(d):
     """Every round's code in order: what the notebook runs."""
     return "\n\n".join([setup(), r3(d["features"]), r2(d["missing"]),
-                        r4(d["model"], d.get("depth", 7), d.get("min_leaf", 1)),
+                        r4(d["model"], d.get("depth", 6), d.get("min_leaf", 1)),
                         r5(d["cutoff"]), r6(d["cutoff"])])

@@ -75,12 +75,18 @@ def rater_a_pillars(df):
     re_pts = np.where(re > 40, 20, np.where(re >= 20, 10, 0)) + 0.40 * re
     waste_pts = np.where(d["Waste_Recycled_Pct"] >= 60, 4, 0)
     E = 30 + intens_pts + re_pts + waste_pts - 6 * d["Water_Intensity"].isna()
+    if "Water_Discharge_Treated_Pct" in d:      # remaining BRSR Core indicators, attributes 2 and 4
+        E = E + 3 * (d["Water_Discharge_Treated_Pct"] >= 90) - 2 * (d["Hazardous_Waste_Pct"] > 30)
 
     worst_ltifr = med["ltifr"] * np.exp(1.645 * LOG_SD)          # sector 95th percentile
     lt = d["LTIFR"].fillna(worst_ltifr)
     lt_pts = np.where(lt > 1.0, -15, np.where(lt < 0.3, 6, 0)) - 6 * d["LTIFR"].isna()
     S = (45 + lt_pts + 8 * (d["Women_Workforce_Pct"] >= 30) + 3 * (d["MSME_Sourcing_Pct"] >= 30)
          - 5 * (d["Consumer_Complaints"] > 5))
+    if "Fatalities" in d:                       # attributes 5, 6 and 7
+        S = (S - 8 * (d["Fatalities"] >= 1) + 3 * (d["Wellbeing_Spend_Pct_Revenue"] >= 1)
+             + 4 * (d["Female_Wages_Pct"] >= 25) - 3 * (d["POSH_Upheld"] >= 1)
+             + 2 * (d["Smaller_Towns_Wages_Pct"] >= 30))
 
     idp, rpt = d["Independent_Directors_Pct"], d["Related_Party_Share_Pct"]
     assured = _yes(d["BRSR_Core_Assured"])
@@ -88,11 +94,14 @@ def rater_a_pillars(df):
          - np.minimum(5 * d["Controversies"], 15))
     # Leadership bonus: clean, independent AND assured boards
     G = G + 6 * ((d["Controversies"] == 0) & (idp >= 50) & (assured == 1))
+    if "Customer_Data_Breach_Pct" in d:         # attributes 8 and 9
+        G = (G - 4 * (d["Customer_Data_Breach_Pct"] > 0) - 3 * (d["Days_Payable"] > 90)
+             - 2 * (d["Top10_Dealers_Pct"] > 60))
     return pd.DataFrame({"E": E, "S": S, "G": G})
 
 
 # Fixed scaling constants: Rater A maps raw points to its published 0-100 scale (mean 55, SD 15)
-A_RAW_MEAN, A_RAW_SD = 45.32, 10.61
+A_RAW_MEAN, A_RAW_SD = 45.15, 11.82
 
 
 def rater_a(df, rng=None, noise_sd=5.0):
@@ -130,12 +139,17 @@ def rater_b_pillars(df):
     lt = d["LTIFR"].fillna(med["ltifr"])
     S = (50 - 8 * np.log1p(lt) + 0.5 * d["Women_Workforce_Pct"]
          - 1.5 * np.minimum(d["Consumer_Complaints"], 10))
+    if "Fatalities" in d:
+        S = S - 4 * np.minimum(d["Fatalities"], 3) + 0.2 * d["Female_Wages_Pct"]
+        E = E + 0.05 * d["Water_Discharge_Treated_Pct"]
     G = (45 + 0.4 * d["Independent_Directors_Pct"] - 0.2 * d["Related_Party_Share_Pct"]
          + 3 * _yes(d["BRSR_Core_Assured"]) - np.minimum(3 * d["Controversies"], 12))
+    if "Customer_Data_Breach_Pct" in d:
+        G = G - 0.1 * d["Customer_Data_Breach_Pct"]
     return pd.DataFrame({"E": E, "S": S, "G": G})
 
 
-B_RAW_MEAN, B_RAW_SD = 52.9, 17.9
+B_RAW_MEAN, B_RAW_SD = 55.24, 19.67
 
 
 def rater_b(df, rng=None, noise_sd=13.0):

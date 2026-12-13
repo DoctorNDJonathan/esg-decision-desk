@@ -19,23 +19,33 @@ Code: `engine/raters.py`. Data: `scripts/generate_data.py` (seed 42). Numbers: `
 | E | Renewable energy, continuous | +0.40 per % |
 | E | Waste recycled at least 60% | +4 |
 | E | Water intensity not disclosed (scored as worst quintile as well) | −6 |
+| E | At least 90% of water discharge treated | +3 |
+| E | Hazardous waste above 30% of total waste | −2 |
 | S | Base | 45 |
 | S | LTIFR above 1.0 / below 0.3 | −15 / +6 |
 | S | LTIFR not disclosed (scored as sector 95th percentile as well) | −6 |
 | S | Women at least 30% of workforce | +8 |
 | S | MSME sourcing at least 30% | +3 |
 | S | More than 5 complaints per ₹1,000 crore revenue | −5 |
+| S | One or more fatalities | −8 |
+| S | Wellbeing spend at least 1% of revenue | +3 |
+| S | Wages paid to women at least 25% of wages | +4 |
+| S | One or more POSH complaints upheld | −3 |
+| S | Wages in smaller towns at least 30% of wage cost | +2 |
 | G | Base | 45 |
 | G | Independent directors at least 50% | +10 |
 | G | Related-party share above 20% | −10 |
 | G | BRSR Core assured | +5 |
 | G | Controversies | −5 each (max −15) |
 | G | Leadership: no controversies AND independent board AND assured | +6 |
+| G | Any customer data breach | −4 |
+| G | Days payable above 90 (slow payment to suppliers) | −3 |
+| G | Top-10 dealers above 60% of dealer sales (concentration) | −2 |
 
 **2. Sector materiality weights (E / S / G).** Heavy industry (cement, steel & metals, power) 65 / 20 / 15.
 IT and banking 15 / 40 / 45. FMCG, pharma, auto 40 / 30 / 30.
 
-**3. Scale.** Raw points are mapped to a 0–100 scale with fixed constants (raw mean 45.32, raw SD 10.61 →
+**3. Scale.** Raw points are mapped to a 0–100 scale with fixed constants (raw mean 45.15, raw SD 11.82 →
 mean 55, SD 15).
 
 **4. Transition bonus.** +0.35 points for every renewable % above 40, in every sector.
@@ -58,16 +68,34 @@ mean 55, SD 15).
 | Scope 3 | Disclosure rewarded (+15 E points) |
 | MSME sourcing | Ignored |
 | Missing KPI | Filled with the **sector median** (no penalty for silence) |
+| Fatalities | −4 S points each (max 3) |
+| Wages to women | +0.2 S points per % |
+| Water discharge treated | +0.05 E points per % |
+| Customer data breaches | −0.1 G points per % |
 | Rules | Mostly continuous, no gates |
 | Analyst judgement | N(0, 13) |
 
-Scale constants: raw mean 52.9, raw SD 17.9 → mean 55, SD 15.
+Scale constants: raw mean 55.24, raw SD 19.67 → mean 55, SD 15.
 
-Result (this year): corr(Rater A, Rater B) = 0.534, inside the 0.38–0.71 range Berg et al. (2022) report
+Result (this year): corr(Rater A, Rater B) = 0.540, inside the 0.38–0.71 range Berg et al. (2022) report
 between real providers. See `docs/verified_numbers.md` for the overlap of the two shortlists.
+
+## Which BRSR Core indicators are included
+
+All nine BRSR Core attributes are covered (SEBI, Annexure I, 12 July 2023), with headline indicators:
+1 GHG (Scope 1, Scope 2, intensity per revenue) · 2 Water (consumption, intensity, % of discharge treated) ·
+3 Energy (total, intensity, renewables %) · 4 Circularity (total waste, waste intensity, hazardous %, recycled %) ·
+5 Wellbeing and safety (wellbeing spend %, LTIFR, fatalities, permanent disabilities) · 6 Gender (wages to women %,
+POSH complaints, POSH upheld) · 7 Inclusive development (MSME sourcing %, smaller-town wages %) ·
+8 Fairness (customer data breach %, days payable) · 9 Openness (trading-house purchases % and top-10 share,
+dealer sales % and top-10 share, related-party share).
+Left out on purpose: per-product intensities (each sector uses its own unit) and the eight separate waste
+categories (summarised as total waste and hazardous share). Revenue is included so totals and intensities agree.
 
 ## How the data were generated (summary)
 
+- The 22 added Core columns come from a second random stream (seed 43), so the first 15 inputs are
+  exactly as verified in Phase 1.
 - 600 companies "this year", 200 new filers "next year"; 8 sectors; Large / Mid / Small bands.
 - A hidden quality factor per company drives most KPIs, so good companies tend to be good on many KPIs.
   Heavy-industry sectors have lower average quality.

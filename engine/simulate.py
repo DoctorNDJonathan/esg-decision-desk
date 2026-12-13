@@ -17,7 +17,7 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 import config as C
 from engine import data, models
 
-DEFAULTS = dict(missing="median_flag", model="tree", depth=7, min_leaf=1, cutoff=C.CUTOFF)
+DEFAULTS = dict(missing="median_flag", model="tree", depth=6, min_leaf=1, cutoff=C.CUTOFF)
 
 
 def metrics(y, p, cutoff=C.CUTOFF):

@@ -15,6 +15,7 @@ from engine import data, notebook, raters, rules, scoring, simulate
 matplotlib.use("Agg")
 ROOT = Path(__file__).resolve().parents[1]
 V = json.loads((ROOT / "docs/verified_numbers.json").read_text())
+BEST = V["best_depth"]
 CLEAN = data.clean_features()
 LEAK = CLEAN + [C.LEAK_COL]
 
@@ -80,8 +81,8 @@ def test_depth_curve_matches(frames):
 @pytest.mark.parametrize("key, dec", [
     ("mean_baseline", dict(model="baseline", features=CLEAN)),
     ("linear_clean", dict(model="linear", features=CLEAN)),
-    ("tree_clean_best", dict(model="tree", depth=7, features=CLEAN)),
-    ("tree_leak_best", dict(model="tree", depth=7, features=LEAK)),
+    ("tree_clean_best", dict(model="tree", depth=BEST, features=CLEAN)),
+    ("tree_leak_best", dict(model="tree", depth=BEST, features=LEAK)),
     ("linear_leak", dict(model="linear", features=LEAK)),
     ("tree_depth15", dict(model="tree", depth=15, features=CLEAN)),
 ])
@@ -96,20 +97,20 @@ def test_model_metrics_match(frames, key, dec):
 
 
 def test_leak_looks_great_then_fails(frames):
-    clean, leak = run(frames, features=CLEAN), run(frames, features=LEAK)
+    clean, leak = run(frames, depth=BEST, features=CLEAN), run(frames, depth=BEST, features=LEAK)
     assert leak.metrics("valid")["r2"] > 0.9 > clean.metrics("valid")["r2"]
     assert leak.metrics("next")["r2"] < clean.metrics("next")["r2"] - 0.3
 
 
 @pytest.mark.parametrize("opt", ["drop", "zero", "median", "median_flag"])
 def test_missing_options_match(frames, opt):
-    r = run(frames, missing=opt, features=CLEAN)
+    r = run(frames, missing=opt, depth=BEST, features=CLEAN)
     want = V["missing_options"][opt]
     assert len(r.train) == want["rows_used"] and close(r.metrics("valid")["rmse"], want["rmse"])
 
 
 def test_extrapolation_and_overlap(frames):
-    r = run(frames, features=CLEAN)
+    r = run(frames, depth=BEST, features=CLEAN)
     ex = r.extrapolation()
     assert ex["n_above"] == V["extrapolation"]["n_above_60"]
     assert close(ex["mean_error_above"], V["extrapolation"]["mean_error_above_60"], 0.005)
@@ -117,7 +118,7 @@ def test_extrapolation_and_overlap(frames):
 
 
 # ---------------------------------------------------------------- downloaded code = app
-PATHS = [dict(missing="median_flag", model="tree", depth=7, min_leaf=1, cutoff=60, features=CLEAN),
+PATHS = [dict(missing="median_flag", model="tree", depth=BEST, min_leaf=1, cutoff=60, features=CLEAN),
          dict(missing="zero", model="tree", depth=15, min_leaf=1, cutoff=55, features=LEAK),
          dict(missing="drop", model="linear", cutoff=62, features=CLEAN),
          dict(missing="median", model="tree", depth=4, min_leaf=10, cutoff=60, features=CLEAN[:-3]),
@@ -156,12 +157,12 @@ def test_depth3_rules_are_readable(frames):
 
 
 def test_path_reproduces_every_prediction(frames):
-    r = run(frames, features=CLEAN)
+    r = run(frames, depth=BEST, features=CLEAN)
     X = r.nxt[r.features]
     for i in range(len(X)):
         p = rules.path(r.model, X.iloc[[i]])
         assert abs(p["score"] - r.next_p[i]) < 1e-9
-        assert len(p["steps"]) <= 7
+        assert len(p["steps"]) <= BEST
 
 
 # ---------------------------------------------------------------- rubric
@@ -173,7 +174,7 @@ def _tree_scores(frames, **dec):
 
 def test_careful_path_scores_12(frames):
     d = dict(charts=["score_hist", "score_by_sector", "missing_vs_score"], missing="median_flag",
-             features=CLEAN, model="tree", depth=7, min_leaf=1, cutoff=62, slide="shortlist_errors")
+             features=CLEAN, model="tree", depth=BEST, min_leaf=1, cutoff=62, slide="shortlist_errors")
     v, best = _tree_scores(frames, **{k: d[k] for k in ("missing", "features", "model", "depth", "min_leaf")})
     parts, total = scoring.total(d, v, best)
     assert total == 12, parts

@@ -7,7 +7,7 @@ from content import code_snippets as S
 def build(d):
     md, code = nbf.v4.new_markdown_cell, nbf.v4.new_code_cell
     name = d.get("name") or "Analyst"
-    model = d["model"] + (f" (depth {d.get('depth', 7)}, min leaf {d.get('min_leaf', 1)})"
+    model = d["model"] + (f" (depth {d.get("depth", 6)}, min leaf {d.get('min_leaf', 1)})"
                           if d["model"] == "tree" else "")
     cells = [
         md(f"# ESG Rating Desk: {name}'s decision trail\n\nCompanies and ratings are fictional. Each section "
@@ -19,7 +19,7 @@ def build(d):
            "the list.)\n\n**Why:** "), code(S.r3(d["features"])),
         md(f"## 2. Prepare: missing values, I chose `{d['missing']}`\n\n**Why:** "), code(S.r2(d["missing"])),
         md(f"## 4. Model: I chose {model}\n\n**Why:** "),
-        code(S.r4(d["model"], d.get("depth", 7), d.get("min_leaf", 1))),
+        code(S.r4(d["model"], d.get("depth", 6), d.get("min_leaf", 1))),
         md(f"## 5. Evaluate: my cut-off is {d['cutoff']}\n\n**Why:** "), code(S.r5(d["cutoff"])),
         md("## 6. Deploy: next year's filers\n\n**What would I do differently?** "), code(S.r6(d["cutoff"])),
     ]
