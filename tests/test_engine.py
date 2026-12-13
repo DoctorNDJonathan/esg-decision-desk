@@ -136,6 +136,7 @@ def test_notebook_code_matches_engine(frames, d):
     assert abs(ns["rmse_next"] - m["rmse"]) < 1e-9
     acc = scoring.shortlist_accuracy(frames[1][C.TARGET], r.next_p, d["cutoff"])
     assert abs(ns["shortlist_acc"] - acc) < 1e-9
+    assert abs(m["shortlist_accuracy"] - acc) < 1e-9          # engine and rubric agree
 
 
 def test_notebook_builds():
@@ -186,3 +187,16 @@ def test_careless_path_scores_at_most_3(frames):
     v, best = _tree_scores(frames, **{k: d[k] for k in ("missing", "features", "model", "depth", "min_leaf")})
     parts, total = scoring.total(d, v, best)
     assert total <= 3, parts
+
+
+def test_sample_notebook_matches_engine(frames):
+    """notebooks/companion_colab.ipynb was executed end to end; its printed results equal the engine's."""
+    import nbformat
+    nb = nbformat.read(ROOT / "notebooks/companion_colab.ipynb", as_version=4)
+    last = [o["text"] for c in nb.cells if c.cell_type == "code" for o in c.get("outputs", [])
+            if o.get("name") == "stdout"][-1]
+    d = dict(PATHS[0], cutoff=62)
+    r = simulate.run(d, *frames)
+    acc = scoring.shortlist_accuracy(frames[1][C.TARGET], r.next_p, 62)
+    assert f"next-year RMSE: {round(r.metrics('next', 62)['rmse'], 2)}" in last
+    assert f"shortlist accuracy: {round(acc, 3)}" in last

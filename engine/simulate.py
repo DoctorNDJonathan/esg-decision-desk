@@ -21,9 +21,10 @@ DEFAULTS = dict(missing="median_flag", model="tree", depth=6, min_leaf=1, cutoff
 
 
 def metrics(y, p, cutoff=C.CUTOFF):
-    """Regression errors plus what they do to the shortlist (score >= cut-off)."""
+    """Regression errors plus what they do to the shortlist: predicted >= the student's cut-off,
+    judged against actual Rater A score >= the mandate's 60."""
     y, p = np.asarray(y, float), np.asarray(p, float)
-    true_in, pred_in = y >= cutoff, p >= cutoff
+    true_in, pred_in = y >= C.CUTOFF, p >= cutoff      # truth is always the mandate's 60
     return {"rmse": float(np.sqrt(mean_squared_error(y, p))),
             "mae": float(mean_absolute_error(y, p)),
             "r2": float(r2_score(y, p)),
@@ -61,8 +62,8 @@ class Result:
         out["Predicted"] = p
         out["Error"] = out[C.TARGET] - out["Predicted"]
         out["In_by_model"] = out["Predicted"] >= cut
-        out["In_by_rater_a"] = out[C.TARGET] >= cut
-        out["In_by_rater_b"] = out[C.RATER_B] >= cut
+        out["In_by_rater_a"] = out[C.TARGET] >= C.CUTOFF
+        out["In_by_rater_b"] = out[C.RATER_B] >= C.CUTOFF
         return out
 
     def error_by_sector(self, which="valid"):

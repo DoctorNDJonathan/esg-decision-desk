@@ -1,0 +1,57 @@
+import pandas as pd
+import streamlit as st
+
+from content import code_snippets as S, debriefs as D
+from engine import rules, scoring
+from rounds import charts, common as U
+
+MODELS = {"baseline": "Baseline: give every company the average score",
+          "linear": "Linear regression",
+          "tree": "Decision tree regressor"}
+
+
+def render(s):
+    U.header(4, "Choose and tune a model",
+             "The investment committee wants a model it can **read aloud**. Pick a model; for a tree, choose how "
+             "many levels of questions it may ask and how few companies a leaf may rest on.")
+    locked = U.is_locked("r4")
+    kind = st.radio("Model", list(MODELS), format_func=MODELS.get, key="r4_kind", disabled=locked, index=None)
+    depth, leaf = 6, 1
+    if kind == "tree":
+        c1, c2 = st.columns(2)
+        depth = c1.slider("Maximum depth (levels of questions)", 1, 15, 3, key="r4_depth", disabled=locked)
+        leaf = c2.slider("Minimum companies per leaf", 1, 30, 1, key="r4_leaf", disabled=locked)
+    if not U.lock_button("r4", {"model": kind, "depth": depth, "min_leaf": leaf}, disabled=kind is None):
+        return
+    d = s.decisions
+    mine = U.run(d)
+    lin = U.run({**d, "model": "linear"})
+    base = U.run({**d, "model": "baseline"})
+    rows = []
+    for name, r in [("Your model: " + MODELS[d["model"]], mine), ("Linear regression", lin),
+                    ("Baseline: average score", base)]:
+        t, v = r.metrics("train"), r.metrics("valid")
+        rows.append({"Model": name, "Train RMSE": round(t["rmse"], 2), "Train R²": round(t["r2"], 3),
+                     "Validation RMSE": round(v["rmse"], 2), "Validation R²": round(v["r2"], 3)})
+    st.dataframe(pd.DataFrame(rows).set_index("Model"), width="stretch")
+    st.caption("RMSE is in score points (lower is better). R² is the share of the score's spread explained "
+               "(1 = perfect).")
+    curve = U.depth_curve(d)
+    c1, c2 = st.columns(2)
+    c1.plotly_chart(charts.depth_curve(curve, d["depth"] if d["model"] == "tree" else None), width="stretch")
+    c2.plotly_chart(charts.overfit_bars(curve), width="stretch")
+    small = 0
+    if d["model"] == "tree":
+        st.subheader("Your tree as rules (first three levels)")
+        st.code(rules.rules_text(mine.model, max_depth=3), language="text", wrap_lines=True)
+        sizes = rules.leaf_sizes(mine.model)
+        small = int((sizes < 5).sum())
+        st.plotly_chart(charts.leaf_hist(sizes.to_frame()), width="stretch")
+    U.show_code(S.r4(d["model"], d["depth"], d["min_leaf"]))
+    p = scoring.r4_model(d["model"], mine.metrics("valid")["rmse"], curve["val_rmse"].min())
+    U.points(p)
+    best = int(curve.loc[curve["val_rmse"].idxmin(), "depth"])
+    d15 = curve.iloc[-1]
+    U.debrief(D.R4.format(d15_train=d15["train_r2"], d15_val=d15["val_r2"], best=best, small_leaves=small,
+                          lin_rmse=lin.metrics("valid")["rmse"], tree_rmse=curve["val_rmse"].min()))
+    U.next_button()
