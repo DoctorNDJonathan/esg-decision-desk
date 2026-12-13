@@ -1,80 +1,122 @@
-"""One function runs a student's whole decision path; every round calls it.
+"""One function runs a student's whole decision path; every round, the tests and the
+notebook check call it.
 
 decisions keys (filled in round by round):
-  missing   : "drop_rows" | "median" | "mean" | "median_plus_flag"      (R2)
-  features  : list of feature columns kept, may include the leak column  (R3)
-  model     : "baseline" | "logistic" | "tree" | "forest"                (R4)
-  depth     : int, tree depth                                            (R4)
-  threshold : float in (0, 1)                                            (R5)
+  missing  : "drop" | "zero" | "median" | "median_flag"        (Round 2)
+  features : list of input columns kept (may include the leak)  (Round 3)
+  model    : "baseline" | "linear" | "tree"                     (Round 4)
+  depth    : int 1-15, min_leaf : int                           (Round 4, tree only)
+  cutoff   : fund cut-off on the 0-100 score, default 60        (Round 5)
 """
 from dataclasses import dataclass
+
 import numpy as np
 import pandas as pd
-from sklearn.metrics import accuracy_score, roc_auc_score
-import config as C
-from engine import data, models, business as B
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
-ALL_FEATURES = [c for c in pd.read_csv(C.TRAIN_CSV, nrows=1).columns if c not in (C.TARGET, C.ID_COL)]
+import config as C
+from engine import data, models
+
+DEFAULTS = dict(missing="median_flag", model="tree", depth=7, min_leaf=1, cutoff=C.CUTOFF)
+
+
+def metrics(y, p, cutoff=C.CUTOFF):
+    """Regression errors plus what they do to the shortlist (score >= cut-off)."""
+    y, p = np.asarray(y, float), np.asarray(p, float)
+    true_in, pred_in = y >= cutoff, p >= cutoff
+    return {"rmse": float(np.sqrt(mean_squared_error(y, p))),
+            "mae": float(mean_absolute_error(y, p)),
+            "r2": float(r2_score(y, p)),
+            "shortlist_accuracy": float((true_in == pred_in).mean()),
+            "shortlisted": int(pred_in.sum()),
+            "wrongly_included": int((~true_in & pred_in).sum()),
+            "wrongly_excluded": int((true_in & ~pred_in).sum())}
 
 
 @dataclass
 class Result:
-    val_y: np.ndarray
-    val_p: np.ndarray
-    next_y: np.ndarray
+    model: object
+    features: list
+    decisions: dict
+    train: pd.DataFrame          # rows the model was fitted on
+    valid: pd.DataFrame
+    nxt: pd.DataFrame
+    train_p: np.ndarray
+    valid_p: np.ndarray
     next_p: np.ndarray
-    n_train: int
-    n_unscorable_next: int
 
-    def val_auc(self):
-        return float(roc_auc_score(self.val_y, self.val_p)) if np.ptp(self.val_p) > 0 else 0.5
+    def _pick(self, which):
+        return {"train": (self.train, self.train_p), "valid": (self.valid, self.valid_p),
+                "next": (self.nxt, self.next_p)}[which]
 
-    def next_auc(self):
-        return float(roc_auc_score(self.next_y, self.next_p)) if np.ptp(self.next_p) > 0 else 0.5
+    def metrics(self, which="valid", cutoff=None):
+        df, p = self._pick(which)
+        return metrics(df[C.TARGET], p, cutoff or self.decisions["cutoff"])
 
-    def accuracy(self, which="val", t=0.5):
-        y, p = (self.val_y, self.val_p) if which == "val" else (self.next_y, self.next_p)
-        return float(accuracy_score(y, p >= t))
+    def frame(self, which="next"):
+        """Company-level table: actual score, prediction, error, shortlist flags."""
+        df, p = self._pick(which)
+        cut = self.decisions["cutoff"]
+        out = df[[C.ID_COL, "Sector", "Renewable_Energy_Pct", C.TARGET, C.RATER_B]].copy()
+        out["Predicted"] = p
+        out["Error"] = out[C.TARGET] - out["Predicted"]
+        out["In_by_model"] = out["Predicted"] >= cut
+        out["In_by_rater_a"] = out[C.TARGET] >= cut
+        out["In_by_rater_b"] = out[C.RATER_B] >= cut
+        return out
 
-    def val_curve(self):
-        return B.profit_curve(self.val_y, self.val_p)
+    def error_by_sector(self, which="valid"):
+        f = self.frame(which)
+        g = f.groupby("Sector")
+        return pd.DataFrame({"companies": g.size(),
+                             "rmse": g["Error"].apply(lambda e: float(np.sqrt((e ** 2).mean()))),
+                             "mean_error": g["Error"].mean()})
 
-    def best_val_threshold(self):
-        c = self.val_curve()
-        return float(c.loc[c.profit.idxmax(), "threshold"])
+    def extrapolation(self):
+        """Next-year companies above this year's renewables ceiling: mean error vs the rest."""
+        f = self.frame("next")
+        hi = f["Renewable_Energy_Pct"] > C.RE_CEILING
+        return {"n_above": int(hi.sum()),
+                "mean_error_above": float(f.loc[hi, "Error"].mean()),
+                "mean_error_rest": float(f.loc[~hi, "Error"].mean())}
 
-    def profit(self, which="next", t=0.5):
-        y, p = (self.val_y, self.val_p) if which == "val" else (self.next_y, self.next_p)
-        return B.profit_at_threshold(y, p, t)
+    def rater_overlap(self):
+        """Shortlists on next year's filers: the model's, Rater A's and Rater B's."""
+        f = self.frame("next")
+        a, b, m = f["In_by_rater_a"], f["In_by_rater_b"], f["In_by_model"]
+        return {"rater_a": int(a.sum()), "rater_b": int(b.sum()), "a_and_b": int((a & b).sum()),
+                "model": int(m.sum()), "model_and_a": int((m & a).sum()),
+                "model_and_b": int((m & b).sum())}
 
-    def confusion(self, which="next", t=0.5):
-        y, p = (self.val_y, self.val_p) if which == "val" else (self.next_y, self.next_p)
-        return B.confusion(y, p, t)
 
-
-def run(decisions, train=None, nxt=None):
-    if train is None:
-        train, nxt = data.load()
-    tr, va = data.validation_split(train)
-    feats = decisions.get("features", [f for f in ALL_FEATURES if f != C.LEAK_COL])
-    missing = decisions.get("missing", "median")
-    impute = "median" if missing == "drop_rows" else missing
-
-    if missing == "drop_rows":
-        tr = tr.dropna(subset=[C.MNAR_COL]) if C.MNAR_COL in feats else tr
-
-    m = models.build_model(decisions.get("model", "logistic"), depth=decisions.get("depth", 4), missing=impute)
+def run(decisions=None, this=None, nxt=None):
+    d = {**DEFAULTS, **(decisions or {})}
+    d.setdefault("features", data.clean_features())
+    if this is None:
+        this, nxt = data.load()
+    tr, va = data.validation_split(this)
+    feats = list(d["features"])
+    if d["missing"] == "drop":
+        tr = tr.dropna(subset=[c for c in C.MISSING_COLS if c in feats])
+    m = models.build(d["model"], d["missing"], d["depth"], d["min_leaf"])
     m.fit(tr[feats], tr[C.TARGET])
+    return Result(m, feats, d, tr, va, nxt,
+                  m.predict(tr[feats]), m.predict(va[feats]), m.predict(nxt[feats]))
 
-    def score(df):
-        p = np.zeros(len(df))
-        ok = np.ones(len(df), bool)
-        if missing == "drop_rows" and C.MNAR_COL in feats:
-            ok = df[C.MNAR_COL].notna().to_numpy()  # rows we refuse to score are never called
-        if ok.any():
-            p[ok] = m.predict_proba(df.loc[ok, feats])[:, 1]
-        return p, int((~ok).sum())
 
-    vp, _ = score(va)
-    np_, unscorable = score(nxt)
-    return Result(va[C.TARGET].to_numpy(), vp, nxt[C.TARGET].to_numpy(), np_, len(tr), unscorable)
+def depth_curve(decisions=None, depths=range(1, 16), this=None, nxt=None):
+    """Train and validation error for each tree depth, other decisions held fixed."""
+    if this is None:
+        this, nxt = data.load()
+    rows = []
+    for depth in depths:
+        r = run({**(decisions or {}), "model": "tree", "depth": depth}, this, nxt)
+        t, v = r.metrics("train"), r.metrics("valid")
+        rows.append({"depth": depth, "train_rmse": t["rmse"], "train_r2": t["r2"],
+                     "val_rmse": v["rmse"], "val_r2": v["r2"]})
+    return pd.DataFrame(rows)
+
+
+def best_depth(decisions=None, this=None, nxt=None):
+    c = depth_curve(decisions, this=this, nxt=nxt)
+    return int(c.loc[c["val_rmse"].idxmin(), "depth"])

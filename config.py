@@ -1,25 +1,19 @@
-"""Business assumptions and paths for EV Decision Desk.
-All money values are illustrative assumptions and are labelled as such in the app."""
+"""Settings and paths for ESG Rating Desk. Companies and ratings are fictional."""
 from pathlib import Path
 
 SEED = 42
 ROOT = Path(__file__).parent
 DATA_DIR = ROOT / "data"
-RAW_TRAIN = ROOT / "playground-series-s6e9" / "train.csv"   # Kaggle S6E9 (not committed)
-TRAIN_CSV = DATA_DIR / "train.csv"          # "this quarter": students model on this
-NEXT_CSV = DATA_DIR / "next_month.csv"      # hidden until Round 6 reveal
+COMPANIES_CSV = DATA_DIR / "companies.csv"   # "this year": students model on these
+NEXT_CSV = DATA_DIR / "next_year.csv"        # new filers, hidden until Round 6
+DATA_URL = "https://raw.githubusercontent.com/DoctorNDJonathan/ev-decision-desk/main/data"
 
-TARGET = "Will_Buy_EV"
-ID_COL = "id"
-LEAK_COL = "Followup_Calls_Logged"          # planted: recorded AFTER the purchase decision
-MNAR_COL = "Annual_Income_USD"              # planted missing-not-at-random values
-MNAR_P_BUYER = 0.03                         # share of buyers with income left blank
-MNAR_P_NONBUYER = 0.25                      # share of non-buyers with income left blank
-
-SAMPLE_ROWS = 20_000                        # app-sized sample of the 668,665 Kaggle rows
-NEXT_SHARE = 0.20
-
-MARGIN_PER_SALE = 48_000    # INR dealer margin per EV sold (assumption)
-COST_PER_CALL = 12_000      # INR per lead: home test drive + voucher (assumption)
-# No hard call budget: a top-k cap hides the leakage damage (see docs/verified_numbers.md).
-INSTRUCTOR_CODE = "bana2026"   # hides trap notes from students, not a security control
+TARGET = "Rater_A_Score"
+RATER_B = "Rater_B_Score"
+ID_COL = "Company_ID"
+LEAK_COL = "ESG_Fund_Ownership_Pct"          # planted: decided FROM the rating; blank next year
+MISSING_COLS = ["Water_Intensity", "LTIFR"]  # planted: missing not at random
+VALID_SHARE = 0.25
+CUTOFF = 60                                   # fund cut-off on the 0-100 score
+RE_CEILING = 60                               # highest renewables % seen this year
+INSTRUCTOR_CODE = "bana2026"                  # hides trap notes from students, not a security control

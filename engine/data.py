@@ -1,21 +1,27 @@
-"""Loading and splitting. Kept free of Streamlit so tests and notebooks can reuse it."""
+"""Loading and splitting. Plain Python (no Streamlit) so tests and notebooks reuse it."""
 import pandas as pd
 from sklearn.model_selection import train_test_split
+
 import config as C
+
+NOT_FEATURES = (C.ID_COL, C.TARGET, C.RATER_B)
 
 
 def load():
-    return pd.read_csv(C.TRAIN_CSV), pd.read_csv(C.NEXT_CSV)
+    """Return (this_year, next_year) data frames."""
+    return pd.read_csv(C.COMPANIES_CSV), pd.read_csv(C.NEXT_CSV)
 
 
-def features(df, drop_leak=True, drop=()):
-    cols = [c for c in df.columns if c not in (C.TARGET, C.ID_COL, *drop)]
-    if drop_leak:
-        cols = [c for c in cols if c != C.LEAK_COL]
-    return df[cols]
+def all_features():
+    cols = pd.read_csv(C.COMPANIES_CSV, nrows=1).columns
+    return [c for c in cols if c not in NOT_FEATURES]
 
 
-def validation_split(train):
-    """Hold out 25% of 'this quarter' for honest validation."""
-    return train_test_split(train, test_size=0.25, stratify=train[C.TARGET],
-                            random_state=C.SEED)
+def clean_features():
+    """Every input column except the planted leak."""
+    return [c for c in all_features() if c != C.LEAK_COL]
+
+
+def validation_split(df):
+    """Hold out 25% of this year's companies for honest validation (seed 42)."""
+    return train_test_split(df, test_size=C.VALID_SHARE, random_state=C.SEED)

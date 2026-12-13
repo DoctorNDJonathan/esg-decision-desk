@@ -3,7 +3,7 @@
 > **Rebuild in progress (branch `claude/project-thread-n7zuxo`).** This repo is being changed from EV Decision Desk
 > into ESG Rating Desk: a decision-tree regressor simulator that predicts a company's ESG score from BRSR Core-style
 > disclosures. Brief: [docs/ESG_RATING_DESK_BRIEF.md](docs/ESG_RATING_DESK_BRIEF.md). Phase 1 numbers:
-> [docs/verified_numbers_esg.md](docs/verified_numbers_esg.md). The EV Decision Desk text below is replaced in Phase 4.
+> [docs/verified_numbers.md](docs/verified_numbers.md). The EV Decision Desk text below is replaced in Phase 4.
 
 ---
 

@@ -5,7 +5,7 @@ BRSR Core (SEBI circular SEBI/HO/CFD/CFD-SEC-2/P/CIR/2023/122, 12 July 2023). Th
 invented for teaching. They show one real fact: providers differ in **scope, measurement and weights**, so
 their scores disagree (Berg, Kölbel & Rigobon, 2022, *Review of Finance* 26(6), 1315–1344).
 
-Code: `engine/raters.py`. Data: `scripts/generate_data.py` (seed 42). Numbers: `docs/verified_numbers_esg.md`.
+Code: `engine/raters.py`. Data: `scripts/generate_data.py` (seed 42). Numbers: `docs/verified_numbers.md`.
 
 ## Rater A (the score students predict)
 
@@ -64,7 +64,7 @@ mean 55, SD 15).
 Scale constants: raw mean 52.9, raw SD 17.9 → mean 55, SD 15.
 
 Result (this year): corr(Rater A, Rater B) = 0.534, inside the 0.38–0.71 range Berg et al. (2022) report
-between real providers. See `docs/verified_numbers_esg.md` for the overlap of the two shortlists.
+between real providers. See `docs/verified_numbers.md` for the overlap of the two shortlists.
 
 ## How the data were generated (summary)
 

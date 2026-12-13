@@ -80,7 +80,7 @@ def make_companies(rng, n, next_year=False, start_id=1):
     return df
 
 
-def main():
+def main(out=None):
     rng = np.random.default_rng(SEED)
     this = make_companies(rng, N_THIS)
     nxt = make_companies(rng, N_NEXT, next_year=True)
@@ -92,7 +92,7 @@ def main():
     own = np.clip(0.15 * this["Rater_A_Score"] - 4 + rng.normal(0, 0.6, len(this)), 0, None)
     this.insert(this.columns.get_loc("Rater_A_Score"), R.LEAK_COL, own.round(2))
     nxt.insert(nxt.columns.get_loc("Rater_A_Score"), R.LEAK_COL, np.nan)
-    out = ROOT / "data"
+    out = Path(out) if out else ROOT / "data"
     this.to_csv(out / "companies.csv", index=False)
     nxt.to_csv(out / "next_year.csv", index=False)
     print(f"wrote {len(this)} + {len(nxt)} companies")

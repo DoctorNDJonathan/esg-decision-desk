@@ -1,57 +1,177 @@
-"""Phase 1 verification: every number the app or notes will quote is computed here.
-Writes docs/verified_numbers.json (for tests) and prints a readable summary."""
-import json, sys
+"""ESG Rating Desk: every number quoted in the app or docs is computed here, through engine/.
+
+Writes docs/verified_numbers.json (asserted by tests/test_engine.py) and docs/verified_numbers.md.
+Run:  python scripts/verify_numbers.py
+"""
+import json
+import sys
 from pathlib import Path
+
 import numpy as np
-from sklearn.metrics import roc_auc_score, accuracy_score
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import config as C
-from engine import data, models, business as B
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+import config as C  # noqa: E402
+from engine import data, raters as R, simulate  # noqa: E402
 
-train, nxt = data.load()
-tr, va = data.validation_split(train)
-y_tr, y_va, y_nx = tr[C.TARGET], va[C.TARGET], nxt[C.TARGET]
-out = {"rows": {"train": len(train), "validation": len(va), "next_month": len(nxt)},
-       "buy_rate": {"train": round(train[C.TARGET].mean(), 4), "next_month": round(y_nx.mean(), 4)},
-       "elkan_threshold": B.elkan_threshold(),
-       "call_everyone_profit_next": B.profit_from_counts(int(y_nx.sum()), int((y_nx == 0).sum()))}
+CUT, TARGET = C.CUTOFF, C.TARGET
 
-def run(kind, leak, missing="median", depth=4):
-    m = models.build_model(kind, depth=depth, missing=missing)
-    m.fit(data.features(tr, drop_leak=not leak), y_tr)
-    pv = m.predict_proba(data.features(va, drop_leak=not leak))[:, 1]
-    pn = m.predict_proba(data.features(nxt, drop_leak=not leak))[:, 1]
-    curve = B.profit_curve(y_va, pv)
-    t_best = float(curve.loc[curve.profit.idxmax(), "threshold"])
-    r = dict(
-        val_auc=round(roc_auc_score(y_va, pv), 4) if kind != "baseline" else 0.5,
-        next_auc=round(roc_auc_score(y_nx, pn), 4) if kind != "baseline" else 0.5,
-        val_acc_05=round(accuracy_score(y_va, pv >= 0.5), 4),
-        next_acc_05=round(accuracy_score(y_nx, pn >= 0.5), 4),
-        next_profit_05=B.profit_at_threshold(y_nx, pn, 0.5),
-        best_threshold_val=t_best,
-        next_profit_best=B.profit_at_threshold(y_nx, pn, t_best),
-        next_profit_elkan=B.profit_at_threshold(y_nx, pn, B.elkan_threshold()),
-        next_calls_elkan=int((pn >= B.elkan_threshold()).sum()),
-    )
-    return r
 
-res = {}
-for kind in ["baseline", "logistic", "tree", "forest"]:
-    res[f"{kind}_clean"] = run(kind, leak=False)
-for kind in ["logistic", "tree", "forest"]:
-    res[f"{kind}_leak"] = run(kind, leak=True)
-for miss in ["mean", "median_plus_flag"]:
-    res[f"logistic_clean_{miss}"] = run("logistic", leak=False, missing=miss)
-for d in [2, 3, 6, 10]:
-    res[f"tree_clean_depth{d}"] = run("tree", leak=False, depth=d)
-out["models"] = res
-Path("docs/verified_numbers.json").write_text(json.dumps(out, indent=2))
+def rnd(m):
+    return {k: (round(v, 4) if isinstance(v, float) else v) for k, v in m.items()}
 
-print(json.dumps({k: v for k, v in out.items() if k != "models"}, indent=1))
-print(f"{'model':32s} valAUC nextAUC valAcc nextAcc  profit@0.5   t*   profit@t*  profit@elkan calls")
-for k, r in res.items():
-    print(f"{k:32s} {r['val_auc']:.3f}  {r['next_auc']:.3f}  {r['val_acc_05']:.3f}  {r['next_acc_05']:.3f} "
-          f"{r['next_profit_05']:>11,} {r['best_threshold_val']:.2f} {r['next_profit_best']:>11,} "
-          f"{r['next_profit_elkan']:>11,} {r['next_calls_elkan']:>5}")
+
+def fit_eval(this, nxt, leak=False, **dec):
+    feats = data.clean_features() + ([C.LEAK_COL] if leak else [])
+    r = simulate.run({"features": feats, **dec}, this, nxt)
+    return r, {"rows_used": len(r.train), "train": rnd(r.metrics("train")),
+               "validation": rnd(r.metrics("valid")), "next_year": rnd(r.metrics("next"))}
+
+
+def main():
+    this, nxt = data.load()
+    tr, va = data.validation_split(this)
+    a, b = this[TARGET], this[C.RATER_B]
+    out = {"rows": {"companies": len(this), "train": len(tr), "validation": len(va), "next_year": len(nxt)}}
+    out["rater_a"] = {"mean": round(float(a.mean()), 2), "sd": round(float(a.std()), 2),
+                      "share_at_or_above_cutoff": round(float((a >= CUT).mean()), 4),
+                      "next_year_mean": round(float(nxt[TARGET].mean()), 2)}
+    out["missing_share"] = {c: round(float(this[c].isna().mean()), 4) for c in C.MISSING_COLS}
+    sa, sb = set(this.index[a >= CUT]), set(this.index[b >= CUT])
+    nA, nB = set(nxt.index[nxt[TARGET] >= CUT]), set(nxt.index[nxt[C.RATER_B] >= CUT])
+    out["raters"] = {"corr_a_b": round(float(np.corrcoef(a, b)[0, 1]), 4),
+                     "shortlist_a": len(sa), "shortlist_b": len(sb), "both": len(sa & sb),
+                     "share_of_a_also_on_b": round(len(sa & sb) / len(sa), 4),
+                     "next_year_corr_a_b": round(float(np.corrcoef(nxt[TARGET], nxt[C.RATER_B])[0, 1]), 4),
+                     "next_year_shortlist_a": len(nA), "next_year_shortlist_b": len(nB),
+                     "next_year_both": len(nA & nB),
+                     "next_year_share_of_a_also_on_b": round(len(nA & nB) / len(nA), 4)}
+    curve = simulate.depth_curve({"features": data.clean_features()}, this=this, nxt=nxt).round(4)
+    out["depth_curve"] = curve.to_dict("records")
+    BEST = int(curve.loc[curve["val_rmse"].idxmin(), "depth"])
+    out["best_depth"] = BEST
+    _, out["mean_baseline"] = fit_eval(this, nxt, model="baseline")
+    _, out["linear_clean"] = fit_eval(this, nxt, model="linear")
+    m_clean, out["tree_clean_best"] = fit_eval(this, nxt, depth=BEST)
+    _, out["tree_leak_best"] = fit_eval(this, nxt, leak=True, depth=BEST)
+    _, out["linear_leak"] = fit_eval(this, nxt, leak=True, model="linear")
+    _, out["tree_depth15"] = fit_eval(this, nxt, depth=15)
+    out["missing_options"], out["missing_options_linear"] = {}, {}
+    for opt in ["drop", "zero", "median", "median_flag"]:
+        _, r = fit_eval(this, nxt, missing=opt, depth=BEST)
+        out["missing_options"][opt] = {"rows_used": r["rows_used"], **r["validation"],
+                                       "next_year_rmse": r["next_year"]["rmse"]}
+        _, r = fit_eval(this, nxt, missing=opt, model="linear")
+        out["missing_options_linear"][opt] = {"rows_used": r["rows_used"], **r["validation"]}
+    lg = np.log(this["GHG_Intensity"])
+    within = [np.corrcoef(lg[s.index], a[s.index])[0, 1] for _, s in this.groupby("Sector")]
+    sizes = this.groupby("Sector").size().to_numpy()
+    out["sector_confound"] = {
+        "pooled_corr_logghg_score": round(float(np.corrcoef(lg, a)[0, 1]), 4),
+        "pooled_r2": round(float(np.corrcoef(lg, a)[0, 1] ** 2), 4),
+        "within_sector_corr_weighted": round(float(np.average(within, weights=sizes)), 4),
+        "within_sector_r2_weighted": round(float(np.average(np.square(within), weights=sizes)), 4),
+        "sector_only_r2": round(float(1 - this.groupby("Sector")[TARGET].transform(
+            lambda s: s - s.mean()).pow(2).sum() / ((a - a.mean()) ** 2).sum()), 4)}
+    ex = m_clean.extrapolation()
+    hi = nxt["Renewable_Energy_Pct"] > C.RE_CEILING
+    capped = nxt.copy()
+    capped["Renewable_Energy_Pct"] = capped["Renewable_Energy_Pct"].clip(upper=C.RE_CEILING)
+    f = m_clean.features
+    out["extrapolation"] = {
+        "n_above_60": ex["n_above"],
+        "rater_a_reward_above_60_mean": round(float((R.rater_a(nxt[hi]) - R.rater_a(capped[hi])).mean()), 2),
+        "tree_response_above_60_mean": round(float((m_clean.model.predict(nxt.loc[hi, f])
+                                                    - m_clean.model.predict(capped.loc[hi, f])).mean()), 2),
+        "mean_error_above_60": round(ex["mean_error_above"], 2),
+        "mean_error_at_or_below_60": round(ex["mean_error_rest"], 2),
+        "gap": round(ex["mean_error_above"] - ex["mean_error_rest"], 2)}
+    out["tree_clean_best_overlap"] = m_clean.rater_overlap()
+
+    md = markdown(out)                      # also records out["checks_pass"]
+    (ROOT / "docs/verified_numbers.json").write_text(json.dumps(out, indent=2))
+    (ROOT / "docs/verified_numbers.md").write_text(md)
+    summary(out)
+
+
+def markdown(o):
+    ra, rr, sc, ex = o["rater_a"], o["raters"], o["sector_confound"], o["extrapolation"]
+    tc, tl = o["tree_clean_best"], o["tree_leak_best"]
+    mo, ml = o["missing_options"], o["missing_options_linear"]
+    c15 = o["depth_curve"][-1]
+    bd = o["best_depth"]
+    best = o["depth_curve"][bd - 1]
+    ok = {1: abs(ra["mean"] - 55) <= 3 and abs(ra["sd"] - 15) <= 2 and 0.35 <= ra["share_at_or_above_cutoff"] <= 0.45,
+          2: 0.45 <= rr["corr_a_b"] <= 0.65 and rr["share_of_a_also_on_b"] <= 0.75,
+          3: 4 <= bd <= 7 and c15["train_r2"] > 0.95 and best["val_r2"] - c15["val_r2"] >= 0.05,
+          4: tl["validation"]["r2"] >= 0.9 and tc["next_year"]["r2"] - tl["next_year"]["r2"] >= 0.3,
+          5: sc["pooled_r2"] >= 2 * sc["within_sector_r2_weighted"],
+          6: ex["gap"] > 0 and ex["tree_response_above_60_mean"] == 0,
+          7: mo["zero"]["rmse"] - mo["median_flag"]["rmse"] >= 0.5}
+    o["checks_pass"] = {str(k): bool(x) for k, x in ok.items()}
+    yn = {k: "yes" if x else "**NO**" for k, x in ok.items()}
+    L = ["# ESG Rating Desk: verified numbers", "",
+         "Generated by `python scripts/verify_numbers.py` from `data/companies.csv` and "
+         "`data/next_year.csv` (seed 42). Do not edit by hand. Companies and ratings are fictional.", "",
+         f"Rows: {o['rows']['companies']} companies this year (train {o['rows']['train']}, "
+         f"validation {o['rows']['validation']}), {o['rows']['next_year']} next-year filers.", "",
+         "Unless stated, the model is a decision tree regressor at the best validation depth, "
+         "median imputation + was-missing flags, leak column excluded.", "",
+         "## Acceptance checks", "",
+         "| # | Check | Result | Pass |", "| --- | --- | --- | --- |",
+         f"| 1 | Rater A mean ~55, SD ~15, 35-45% at or above 60 | mean {ra['mean']}, SD {ra['sd']}, "
+         f"{ra['share_at_or_above_cutoff']:.1%} at or above 60 | {yn[1]} |",
+         f"| 2 | corr(A, B) 0.45-0.65; shortlists overlap no more than ~70% | corr {rr['corr_a_b']}; "
+         f"{rr['share_of_a_also_on_b']:.1%} of A's shortlist ({rr['shortlist_a']}) also on B's ({rr['shortlist_b']}); "
+         f"next year corr {rr['next_year_corr_a_b']}, overlap {rr['next_year_share_of_a_also_on_b']:.1%} | {yn[2]} |",
+         f"| 3 | Validation RMSE lowest at depth 4-7; depth 15 train R2 > 0.95, validation clearly lower | "
+         f"best depth {bd} (val RMSE {best['val_rmse']}, R2 {best['val_r2']}); depth 15 train R2 {c15['train_r2']}, "
+         f"val R2 {c15['val_r2']} | {yn[3]} |",
+         f"| 4 | Leak: validation near-perfect, next year falls sharply | with leak val R2 {tl['validation']['r2']} "
+         f"(RMSE {tl['validation']['rmse']}) vs {tc['validation']['r2']} without; next year R2 {tl['next_year']['r2']} "
+         f"vs {tc['next_year']['r2']}; next-year shortlist accuracy {tl['next_year']['shortlist_accuracy']:.1%} "
+         f"vs {tc['next_year']['shortlist_accuracy']:.1%} | {yn[4]} |",
+         f"| 5 | Raw GHG intensity strong pooled, weak within sector | log GHG vs score: pooled r {sc['pooled_corr_logghg_score']} "
+         f"(R2 {sc['pooled_r2']}); within sector r {sc['within_sector_corr_weighted']} (R2 {sc['within_sector_r2_weighted']}); "
+         f"sector alone R2 {sc['sector_only_r2']} | {yn[5]} |",
+         f"| 6 | Renewables > 60% under-predicted next year | {ex['n_above_60']} companies; mean error (actual - predicted) "
+         f"{ex['mean_error_above_60']} vs {ex['mean_error_at_or_below_60']} for the rest (gap {ex['gap']}); "
+         f"Rater A rewards their extra renewables by {ex['rater_a_reward_above_60_mean']} points, the tree by "
+         f"{ex['tree_response_above_60_mean']} | {yn[6]} |",
+         f"| 7 | Fill with 0 visibly worse than median + flag | tree val RMSE {mo['zero']['rmse']} vs {mo['median_flag']['rmse']}; "
+         f"linear {ml['zero']['rmse']} vs {ml['median_flag']['rmse']} | {yn[7]} |", "",
+         "## Models compared (validation / next year)", "",
+         "| Model | Val RMSE | Val R2 | Next RMSE | Next R2 | Next shortlist accuracy |",
+         "| --- | --- | --- | --- | --- | --- |"]
+    for name, key in [("Mean baseline", "mean_baseline"), ("Linear regression", "linear_clean"),
+                      (f"Decision tree, depth {bd}", "tree_clean_best"), ("Linear + leak", "linear_leak"),
+                      (f"Tree depth {bd} + leak", "tree_leak_best")]:
+        r = o[key]
+        L.append(f"| {name} | {r['validation']['rmse']} | {r['validation']['r2']} | {r['next_year']['rmse']} | "
+                 f"{r['next_year']['r2']} | {r['next_year']['shortlist_accuracy']:.1%} |")
+    L += ["", "## Missing-value options (validation RMSE)", "",
+          "| Option | Tree | Linear | Training rows |", "| --- | --- | --- | --- |"]
+    for k, lab in [("drop", "Drop rows"), ("zero", "Fill 0"), ("median", "Median"), ("median_flag", "Median + flag")]:
+        L.append(f"| {lab} | {mo[k]['rmse']} | {ml[k]['rmse']} | {mo[k]['rows_used']} |")
+    L += ["", "## Depth curve (decision tree, min leaf 1)", "",
+          "| Depth | Train R2 | Val RMSE | Val R2 |", "| --- | --- | --- | --- |"]
+    L += [f"| {c['depth']} | {c['train_r2']} | {c['val_rmse']} | {c['val_r2']} |" for c in o["depth_curve"]]
+    return "\n".join(L) + "\n"
+
+
+def summary(o):
+    print("rater_a", o["rater_a"]); print("raters", o["raters"])
+    print("depth  train_r2  val_rmse  val_r2")
+    for c in o["depth_curve"]:
+        print(f'{c["depth"]:5d}  {c["train_r2"]:.3f}  {c["val_rmse"]:7.3f}  {c["val_r2"]:.3f}')
+    print("best depth", o["best_depth"])
+    for k in ["mean_baseline", "linear_clean", "tree_clean_best", "linear_leak", "tree_leak_best"]:
+        print(f'{k:16s}', {s: (v["rmse"], v["r2"], v["shortlist_accuracy"]) for s, v in o[k].items()
+                           if isinstance(v, dict)})
+    for k in ["missing_options", "missing_options_linear"]:
+        print(k, {m: (v["rmse"], v["r2"]) for m, v in o[k].items()})
+    print("sector_confound", o["sector_confound"]); print("extrapolation", o["extrapolation"])
+
+
+if __name__ == "__main__":
+    main()

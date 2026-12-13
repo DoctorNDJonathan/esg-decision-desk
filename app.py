@@ -1,26 +1,14 @@
-"""EV Decision Desk — entry point. Run locally with:  streamlit run app.py"""
+"""ESG Rating Desk: entry point. Run locally with:  streamlit run app.py
+Phase 2 placeholder: the round screens arrive in Phase 3."""
 import streamlit as st
-from rounds import common as U
-from rounds import r0_brief, r1_understand, r2_prepare, r3_features, r4_model, r5_threshold, r6_deploy
 
-ROUNDS = [r0_brief, r1_understand, r2_prepare, r3_features, r4_model, r5_threshold, r6_deploy]
+import config as C
+from engine import data
 
-st.set_page_config(page_title="EV Decision Desk", page_icon=":material/electric_car:", layout="wide")
-st.markdown(U.STYLE, unsafe_allow_html=True)
-
-if "round" not in st.session_state:
-    st.session_state.round = 0
-    st.session_state.decisions = {}
-    st.session_state.locked = {}
-
-with st.sidebar:
-    st.markdown("### EV Decision Desk")
-    st.caption("Profit-driven analytics decisions in Python")
-    st.progress(st.session_state.round / (len(ROUNDS) - 1))
-    for i, name in enumerate(U.ROUND_NAMES):
-        mark = "✓" if i < st.session_state.round else ("▶" if i == st.session_state.round else "·")
-        st.markdown(f"{mark} {i}. {name}" if i else f"{mark} Brief")
-    st.divider()
-    st.caption("Built for PromptEd 2026 · MIT licence · Nikhil D Jonathan, XIME Bengaluru")
-
-ROUNDS[st.session_state.round].render(st.session_state)
+st.set_page_config(page_title="ESG Rating Desk", page_icon=":material/eco:", layout="wide")
+this, nxt = data.load()
+st.title("ESG Rating Desk")
+st.caption("A decision-tree regressor simulator on BRSR Core-style disclosures. "
+           "Companies and ratings are fictional.")
+st.info(f"Under construction. Data ready: {len(this)} companies this year, {len(nxt)} new filers next year, "
+        f"fund cut-off {C.CUTOFF}. The seven round screens arrive in Phase 3.")
