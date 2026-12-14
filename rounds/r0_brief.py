@@ -1,7 +1,7 @@
 import streamlit as st
 
 import config as C
-from rounds import common as U
+from rounds import classroom as CR, common as U
 
 
 def render(s):
@@ -31,10 +31,14 @@ the same ones a working analyst makes, and Python will run every choice for real
                 "4 Choose and tune a model · 5 Evaluate against the fund's cut-off · 6 Deploy on next year's filers.")
     st.markdown("You get **two scores**: how accurately your shortlist matches Rater A next year, and a "
                 "decision-quality score out of 12. A good process and a lucky outcome are not the same thing.")
-    s.decisions["name"] = st.text_input("Your name or team (optional, appears on your notebook)", key="r0_name")
+    if s.get("role") == "student":
+        st.markdown(f"Signed in as **{s.student}** in class `{s.class_code}`. Your instructor may announce "
+                    "shocks during the class; they appear at the top of the page.")
+    else:
+        s.decisions["name"] = st.text_input("Your name or team (optional, appears on your notebook)", key="r0_name")
 
     with st.expander("Instructor notes"):
-        if st.text_input("Passcode", type="password", key="instr") == C.INSTRUCTOR_CODE:
+        if st.text_input("Passcode", type="password", key="instr") == CR.instructor_code():
             st.markdown(f"""Planted traps: (1) sector confound in raw GHG intensity; (2) water intensity and LTIFR
 are missing not at random, and Rater A caps blank filers at 45; (3) `{C.LEAK_COL}` is leakage, blank next
 year; (4) deep trees overfit; (5) renewables above 60% next year are outside the training range;

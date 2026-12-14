@@ -2,7 +2,7 @@
 import streamlit as st
 
 import config as C
-from engine import data, simulate
+from engine import data, shocks as SH, simulate
 
 COL = dict(accent="#B5562F", teal="#25707B", moss="#3F6F4B", ochre="#E0A231",
            danger="#B23A22", ink="#221B15", muted="#857259", grid="#E3D6C1", card="#FFFDF9")
@@ -27,15 +27,33 @@ def _key(dec):
     return tuple(sorted((k, tuple(v) if isinstance(v, list) else v) for k, v in dec.items() if k in FIT_KEYS))
 
 
+@st.cache_data(max_entries=64)
+def _shocked(skey):
+    this, nxt = load()
+    nxt, mandate = SH.apply(SH.unkey(skey), nxt)
+    return this, nxt, mandate
+
+
 @st.cache_resource(max_entries=256, show_spinner="Growing the tree…")
-def _run(key, cutoff):
+def _run(key, cutoff, skey=()):
     d = {k: (list(v) if isinstance(v, tuple) else v) for k, v in key}
-    return simulate.run({**d, "cutoff": cutoff}, *load())
+    this, nxt, mandate = _shocked(skey)
+    return simulate.run({**d, "cutoff": cutoff, "mandate": mandate}, this, nxt)
 
 
-def run(dec):
-    """Run the engine on the decisions so far; cached across all students."""
-    return _run(_key(dec), dec.get("cutoff", C.CUTOFF))
+def active_shocks():
+    """Shocks the instructor has announced to this student's class (empty when practising alone)."""
+    return st.session_state.get("shocks", [])
+
+
+def mandate():
+    return _shocked(SH.key(active_shocks()))[2]
+
+
+def run(dec, shocked=True):
+    """Run the engine on the decisions so far; cached across all students.
+    Shocks change next year's filers only, so train and validation numbers are unaffected."""
+    return _run(_key(dec), dec.get("cutoff", C.CUTOFF), SH.key(active_shocks()) if shocked else ())
 
 
 @st.cache_data(show_spinner="Trying every depth from 1 to 15…")

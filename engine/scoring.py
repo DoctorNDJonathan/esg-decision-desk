@@ -55,12 +55,12 @@ def r4_model(kind, val_rmse=None, best_tree_rmse=None):
     return 2 if val_rmse <= 1.05 * best_tree_rmse else 1
 
 
-def r5_cutoff(cutoff, model_kind):
-    """The mandate's cut-off is 60. A small buffer (up to 65) guards against wrong inclusions.
-    Accepting the mean baseline puts the same score on everyone: no points."""
+def r5_cutoff(cutoff, model_kind, mandate=C.CUTOFF):
+    """The mandate's cut-off is 60 (an instructor shock can move it). A small buffer, up to 5 points
+    above the mandate, guards against wrong inclusions. The mean baseline scores everyone alike: no points."""
     if model_kind == "baseline":
         return 0
-    return 2 if C.CUTOFF <= cutoff <= 65 else (1 if 55 <= cutoff <= 70 else 0)
+    return 2 if mandate <= cutoff <= mandate + 5 else (1 if mandate - 5 <= cutoff <= mandate + 10 else 0)
 
 
 def r6_slide(slide):
@@ -72,11 +72,11 @@ def total(d, val_rmse=None, best_tree_rmse=None):
              "Prepare": r2_missing(d["missing"]),
              "Features": r3_features(d["features"]),
              "Model": r4_model(d["model"], val_rmse, best_tree_rmse),
-             "Evaluate": r5_cutoff(d["cutoff"], d["model"]),
+             "Evaluate": r5_cutoff(d["cutoff"], d["model"], d.get("mandate", C.CUTOFF)),
              "Deploy": r6_slide(d["slide"])}
     return parts, sum(parts.values())
 
 
-def shortlist_accuracy(y_true, y_pred, cutoff):
-    """Student's shortlist (prediction >= their cut-off) vs Rater A's (score >= 60)."""
-    return float(((np.asarray(y_pred) >= cutoff) == (np.asarray(y_true) >= C.CUTOFF)).mean())
+def shortlist_accuracy(y_true, y_pred, cutoff, mandate=C.CUTOFF):
+    """Student's shortlist (prediction >= their cut-off) vs Rater A's (score >= the mandate, 60 by default)."""
+    return float(((np.asarray(y_pred) >= cutoff) == (np.asarray(y_true) >= mandate)).mean())

@@ -16,4 +16,4 @@ MISSING_COLS = ["Water_Intensity", "LTIFR"]  # planted: missing not at random
 VALID_SHARE = 0.25
 CUTOFF = 60                                   # fund cut-off on the 0-100 score
 RE_CEILING = 60                               # highest renewables % seen this year
-INSTRUCTOR_CODE = "bana2026"                  # hides trap notes from students, not a security control
+INSTRUCTOR_CODE = "bana2026"                  # public default; set INSTRUCTOR_CODE in Streamlit secrets for a real class

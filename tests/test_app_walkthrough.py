@@ -13,6 +13,7 @@ BEST = json.loads((C.ROOT / "docs/verified_numbers.json").read_text())["best_dep
 
 def walk(charts, missing, features, model, depth, cutoff, slide, leaf=1):
     at = AppTest.from_file(str(C.ROOT / "app.py"), default_timeout=300).run()
+    at.button(key="login_solo").click().run()
     at.button(key="next_0").click().run()
     at.multiselect(key="r1_pick").set_value(charts).run()
     at.button(key="lock_r1").click().run(); at.button(key="next_1").click().run()

@@ -20,11 +20,11 @@ from engine import data, models
 DEFAULTS = dict(missing="median_flag", model="tree", depth=6, min_leaf=1, cutoff=C.CUTOFF)
 
 
-def metrics(y, p, cutoff=C.CUTOFF):
+def metrics(y, p, cutoff=C.CUTOFF, mandate=C.CUTOFF):
     """Regression errors plus what they do to the shortlist: predicted >= the student's cut-off,
-    judged against actual Rater A score >= the mandate's 60."""
+    judged against actual Rater A score >= the fund mandate (60 unless an instructor shock moves it)."""
     y, p = np.asarray(y, float), np.asarray(p, float)
-    true_in, pred_in = y >= C.CUTOFF, p >= cutoff      # truth is always the mandate's 60
+    true_in, pred_in = y >= mandate, p >= cutoff      # truth is the mandate, not the student's cut-off
     return {"rmse": float(np.sqrt(mean_squared_error(y, p))),
             "mae": float(mean_absolute_error(y, p)),
             "r2": float(r2_score(y, p)),
@@ -52,7 +52,11 @@ class Result:
 
     def metrics(self, which="valid", cutoff=None):
         df, p = self._pick(which)
-        return metrics(df[C.TARGET], p, cutoff or self.decisions["cutoff"])
+        return metrics(df[C.TARGET], p, cutoff or self.decisions["cutoff"], self._mandate(which))
+
+    def _mandate(self, which):
+        """A mandate shock applies to next year's filers; this year's rows keep the 60 rule."""
+        return self.decisions.get("mandate", C.CUTOFF) if which == "next" else C.CUTOFF
 
     def frame(self, which="next"):
         """Company-level table: actual score, prediction, error, shortlist flags."""
@@ -62,8 +66,9 @@ class Result:
         out["Predicted"] = p
         out["Error"] = out[C.TARGET] - out["Predicted"]
         out["In_by_model"] = out["Predicted"] >= cut
-        out["In_by_rater_a"] = out[C.TARGET] >= C.CUTOFF
-        out["In_by_rater_b"] = out[C.RATER_B] >= C.CUTOFF
+        mandate = self._mandate(which)
+        out["In_by_rater_a"] = out[C.TARGET] >= mandate
+        out["In_by_rater_b"] = out[C.RATER_B] >= mandate
         return out
 
     def error_by_sector(self, which="valid"):

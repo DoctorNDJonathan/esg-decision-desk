@@ -57,7 +57,10 @@ tests/                 engine tests + headless walkthrough
 ```
 
 ## Instructor notes
-- Passcode for the trap notes on the brief screen: set `INSTRUCTOR_CODE` in `config.py` (it hides notes from students; it is not a security control).
+- **Instructor passcode.** In Streamlit Community Cloud, open the app's Settings → Secrets and add `INSTRUCTOR_CODE = "your-passcode"`. Without it the public default in `config.py` is used, which anyone reading this repo can see.
+- **Running a class.** Sign in as Instructor, open a class, and read the six-character class code out to students. They choose Student, enter the code and their name. The desk shows each student's round, and after Round 6 their shortlist accuracy and decision-quality score.
+- **Shocks.** From the desk you can announce: a tighter fund mandate (new cut-off), a withdrawn column (blank next year), a sector emissions restatement, a disclosure gap (weaker filers leave water and LTIFR blank; Rater A caps them at 45) or a controversy wave (Rater A caps at 50). Shocks change next year's filers only, so they bite in Round 6; students see them at once and can adapt any round they have not locked. The desk shows the effect on a reference model.
+- **Limits.** Classes, students and shocks are kept in the app's memory, not a database. They reset when the app restarts or sleeps, so open the class shortly before the session. "Practise alone" needs no code.
 - A careful path scores 12/12; keeping the leak, depth 15, fill-with-0 and a cut-off of 50 scores 1/12.
 - The notebook loads data from this repository's `main` branch, so it works in Colab once this version is on `main`.
 
