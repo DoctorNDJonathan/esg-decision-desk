@@ -1,4 +1,4 @@
-"""Generate the fictional ESG Rating Desk data (seeded, reproducible).
+"""Generate the fictional ESG Decision Desk data (seeded, reproducible).
 
 Writes data/companies.csv (600 companies, "this year") and data/next_year.csv
 (200 new filers, hidden until Round 6). Run:  python scripts/generate_data.py

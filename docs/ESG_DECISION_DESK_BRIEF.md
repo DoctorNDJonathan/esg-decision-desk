@@ -1,8 +1,7 @@
-# ESG Rating Desk — build brief for Claude Code
+# ESG Decision Desk — build brief for Claude Code
 
 A decision-tree **regressor** simulator for MBA students: predict a company's ESG score from BRSR Core–style
-disclosures, then use it to shortlist companies for an ESG fund. Sister app to **EV Decision Desk**
-(github.com/DoctorNDJonathan/ev-decision-desk) — reuse its architecture, conventions and design system.
+disclosures, then use it to shortlist companies for an ESG fund. Repository: github.com/DoctorNDJonathan/esg-decision-desk.
 
 Author: Nikhil D Jonathan, XIME Bengaluru · Course: BANA (Business Analytics using Python), Module 5 decision trees.
 
@@ -12,9 +11,9 @@ Author: Nikhil D Jonathan, XIME Bengaluru · Course: BANA (Business Analytics us
 
 | Decision | Default chosen | Alternatives |
 | --- | --- | --- |
-| Purpose | BANA classroom tool (Module 5); not a PromptEd 2026 entry | Second PromptEd entry |
+| Purpose | BANA classroom tool (Module 5) | — |
 | Data | **Synthetic**, generated from a documented rating method (fully open source) | Real BRSR XBRL filings + synthetic ratings |
-| Hosting | **Changed 13 Dec 2026 (Nikhil):** rebuild inside the existing repo `ev-decision-desk`, on branch `claude/project-thread-n7zuxo`. Main (the live EV app, PromptEd entry) stays untouched until Nikhil approves a merge. | Separate repo `esg-rating-desk`; second "desk" inside the EV app (multipage) |
+| Hosting | Repo `esg-decision-desk` (renamed 14 Dec 2026), deployed from `main` on Streamlit Community Cloud | — |
 | Stack | Python 3.11/3.12, Streamlit ≥ 1.50, pandas, numpy, scikit-learn ≥ 1.5, plotly, nbformat, pytest | — |
 
 If any default changes, stop and update this table before writing code.
@@ -128,16 +127,16 @@ In `next_year.csv` it is blank for every row (new filers are not yet in any inde
 | 6 Deploy | Score next year's filers; pick a slide for the investment committee | **(a) Extrapolation**: companies with renewables above 60% get flat predictions. **(b) Rater divergence**: re-score with Rater B and the shortlist changes | Next-year metrics; leakage reveal if used; overlap of A vs B shortlists; scorecard; notebook download |
 | What-if | Move one company's KPI sliders | **Counterfactual advice**: the cheapest change that crosses the cut-off | Live path through the tree + predicted score |
 
-**Two scores per student**, as in EV Decision Desk: a *shortlist accuracy* score on next year's companies
+**Two scores per student**: a *shortlist accuracy* score on next year's companies
 (correct inclusions/exclusions against Rater A) and a *decision-quality* score of 2 points per round (12 total).
 The rubric lives in `engine/scoring.py`.
 
 ---
 
-## 5. Repository layout (mirror EV Decision Desk)
+## 5. Repository layout
 
 ```
-esg-rating-desk/
+esg-decision-desk/
 ├── app.py                  # router: st.session_state round, decisions, locked
 ├── config.py               # seed, paths, cut-off, sector list, INSTRUCTOR_CODE
 ├── engine/
@@ -162,7 +161,7 @@ esg-rating-desk/
 **Design system ("Nikhil D Jonathan"):** primary `#B5562F` (terracotta-500), page `#F8F3EA` (earth-50),
 sidebar `#F0E7D8` (earth-100), text `#221B15` (earth-900), data series `#25707B` (lagoon-500),
 muted `#857259`, grid `#E3D6C1`, success `#3F6F4B`, danger `#B23A22`. Debrief boxes: background `#EBF4F5`,
-border `#A0C9CF`. Copy the EV app's `.streamlit/config.toml` and `rounds/common.py` styling.
+border `#A0C9CF`. Theme lives in `.streamlit/config.toml`; shared styling in `rounds/common.py`.
 
 ---
 
@@ -190,7 +189,7 @@ If any check fails, adjust the generator, not the checks, and record why in the 
 - [ ] `rules.py` prints a depth-3 tree as readable rules, and returns the decision path for any single company.
 
 ### Phase 3 — Screens
-Seven screens + what-if, same pattern as EV: decide → **Lock decision** → result → "Show me the code" → debrief → **Next round**.
+Seven screens + what-if, same pattern on every screen: decide → **Lock decision** → result → "Show me the code" → debrief → **Next round**.
 - [ ] Headless `AppTest` walkthrough of a careful path scores 12/12; a careless path (leak kept, depth 15, fill 0) scores ≤ 3/12 and shows the leakage debrief.
 - [ ] Screenshot every round with Playwright and check charts have axis titles with units and readable labels.
 
@@ -228,5 +227,5 @@ Nikhil pushes to GitHub and deploys on Streamlit Community Cloud (Python 3.12, `
 ---
 
 ## 9. First prompt to start Claude Code
-> Read ESG_RATING_DESK_BRIEF.md. Confirm the decisions in section 0, then do Phase 1 only.
+> Read ESG_DECISION_DESK_BRIEF.md. Confirm the decisions in section 0, then do Phase 1 only.
 > Stop and show me the Phase 1 acceptance checks with the actual numbers.

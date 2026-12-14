@@ -1,4 +1,4 @@
-# ESG Rating Desk: the two (fictional) rating methods
+# ESG Decision Desk: the two (fictional) rating methods
 
 Companies, KPIs and ratings in this app are **fictional**. The inputs follow the nine attributes of SEBI's
 BRSR Core (SEBI circular SEBI/HO/CFD/CFD-SEC-2/P/CIR/2023/122, 12 July 2023). The two raters below are

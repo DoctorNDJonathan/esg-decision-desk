@@ -10,7 +10,7 @@ def build(d):
     model = d["model"] + (f" (depth {d.get("depth", 6)}, min leaf {d.get('min_leaf', 1)})"
                           if d["model"] == "tree" else "")
     cells = [
-        md(f"# ESG Rating Desk: {name}'s decision trail\n\nCompanies and ratings are fictional. Each section "
+        md(f"# ESG Decision Desk: {name}'s decision trail\n\nCompanies and ratings are fictional. Each section "
            "repeats one decision you made in the simulator. Run the cells in order; the numbers match the app. "
            "Under each heading, write **why** you made that choice, in your own words."),
         code(S.setup()),

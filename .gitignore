@@ -226,5 +226,3 @@ __pycache__/
 .venv/
 .DS_Store
 .streamlit/secrets.toml
-# raw Kaggle download stays local; data/ holds the shareable sample
-playground-series-s6e9/
