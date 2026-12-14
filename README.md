@@ -1,4 +1,4 @@
-# ESG Rating Desk
+# ESG Decision Desk
 
 **A decision-tree regressor simulator that teaches ESG analytics decisions in Python.**
 

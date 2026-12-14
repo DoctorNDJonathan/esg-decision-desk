@@ -1,4 +1,4 @@
-"""ESG Rating Desk: two fictional rating methods (Rater A and Rater B).
+"""ESG Decision Desk: two fictional rating methods (Rater A and Rater B).
 
 Plain Python, no Streamlit. Both methods are documented in docs/rater_methodology.md.
 Companies and ratings are fictional. The rules are modelled loosely on how real

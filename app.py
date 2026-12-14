@@ -1,4 +1,4 @@
-"""ESG Rating Desk: entry point. Run locally with:  streamlit run app.py"""
+"""ESG Decision Desk: entry point. Run locally with:  streamlit run app.py"""
 import streamlit as st
 
 from rounds import common as U
@@ -7,7 +7,7 @@ from rounds import (r0_brief, r1_understand, r2_prepare, r3_features, r4_model, 
 
 SCREENS = [r0_brief, r1_understand, r2_prepare, r3_features, r4_model, r5_evaluate, r6_deploy, whatif]
 
-st.set_page_config(page_title="ESG Rating Desk", page_icon=":material/eco:", layout="wide")
+st.set_page_config(page_title="ESG Decision Desk", page_icon=":material/eco:", layout="wide")
 st.markdown(U.STYLE, unsafe_allow_html=True)
 
 if "round" not in st.session_state:
@@ -16,7 +16,7 @@ if "round" not in st.session_state:
     st.session_state.locked = {}
 
 with st.sidebar:
-    st.markdown("### ESG Rating Desk")
+    st.markdown("### ESG Decision Desk")
     st.caption("Decision-tree regression on BRSR Core disclosures")
     st.progress(min(st.session_state.round, 6) / 6)
     for i, name in enumerate(U.ROUND_NAMES):

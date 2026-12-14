@@ -1,4 +1,4 @@
-"""Settings and paths for ESG Rating Desk. Companies and ratings are fictional."""
+"""Settings and paths for ESG Decision Desk. Companies and ratings are fictional."""
 from pathlib import Path
 
 SEED = 42
@@ -6,7 +6,7 @@ ROOT = Path(__file__).parent
 DATA_DIR = ROOT / "data"
 COMPANIES_CSV = DATA_DIR / "companies.csv"   # "this year": students model on these
 NEXT_CSV = DATA_DIR / "next_year.csv"        # new filers, hidden until Round 6
-DATA_URL = "https://raw.githubusercontent.com/DoctorNDJonathan/ev-decision-desk/main/data"
+DATA_URL = "https://raw.githubusercontent.com/DoctorNDJonathan/esg-decision-desk/main/data"
 
 TARGET = "Rater_A_Score"
 RATER_B = "Rater_B_Score"

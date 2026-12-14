@@ -200,3 +200,12 @@ def test_sample_notebook_matches_engine(frames):
     acc = scoring.shortlist_accuracy(frames[1][C.TARGET], r.next_p, 62)
     assert f"next-year RMSE: {round(r.metrics('next', 62)['rmse'], 2)}" in last
     assert f"shortlist accuracy: {round(acc, 3)}" in last
+
+
+def test_data_dictionary_covers_every_feature():
+    from content import data_dictionary as DD
+    feats = data.all_features()
+    assert set(feats) <= set(DD.ENTRIES)
+    for meaning, unit, keys in DD.ENTRIES.values():
+        assert meaning and unit and keys and all(k in DD.SOURCES for k in keys)
+    assert DD.table(feats).count("\n") == len(feats) + 1

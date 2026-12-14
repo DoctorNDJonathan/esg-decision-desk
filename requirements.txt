@@ -1,4 +1,4 @@
-# ESG Rating Desk. Python 3.11 or 3.12 on Streamlit Community Cloud.
+# ESG Decision Desk. Python 3.11 or 3.12 on Streamlit Community Cloud.
 streamlit>=1.50
 pandas>=2.2
 numpy>=1.26
