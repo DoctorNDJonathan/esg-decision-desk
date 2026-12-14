@@ -9,7 +9,7 @@ def render(s):
     st.caption("ESG DECISION DESK · A DECISION-TREE SIMULATOR FOR ESG INVESTING")
     st.title("Your first week as an ESG analyst")
     st.markdown(f"""
-**Fjordlys Kapital**, a fictional Nordic-style fund house, is launching an ESG fund in India. SEBI's rules for ESG schemes require at least
+**Grace Asset Management** (a fictional fund house) is launching an ESG fund. SEBI's rules for ESG schemes require at least
 **65% of the fund** to sit in companies that report a full BRSR with assurance on BRSR Core
 (SEBI circular, 20 July 2023).
 
