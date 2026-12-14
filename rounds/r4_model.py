@@ -19,8 +19,16 @@ def render(s):
     depth, leaf = 6, 1
     if kind == "tree":
         c1, c2 = st.columns(2)
-        depth = c1.slider("Maximum depth (levels of questions)", 1, 15, 3, key="r4_depth", disabled=locked)
-        leaf = c2.slider("Minimum companies per leaf", 1, 30, 1, key="r4_leaf", disabled=locked)
+        depth = c1.slider("Maximum depth (levels of questions)", 1, 15, 3, key="r4_depth", disabled=locked,
+                          help="How many yes/no questions the tree may ask, one after another, before it gives a "
+                               "score. Each extra level splits the companies into smaller groups. A shallow tree is "
+                               "easy to read aloud but may miss patterns; a very deep tree memorises this year's "
+                               "companies and does worse on new ones (overfitting).")
+        leaf = c2.slider("Minimum companies per leaf", 1, 30, 1, key="r4_leaf", disabled=locked,
+                         help="A leaf is a final answer box: every company that ends there gets the same predicted "
+                              "score, the average of the training companies in it. This sets the smallest number of "
+                              "companies a leaf must hold. 1 lets the tree memorise single companies (overfits); "
+                              "higher values give steadier, more defensible averages but can blur real differences.")
     if not U.lock_button("r4", {"model": kind, "depth": depth, "min_leaf": leaf}, disabled=kind is None):
         return
     d = s.decisions
