@@ -65,6 +65,8 @@ with st.sidebar:
     st.caption("Decision-tree regression on BRSR Core disclosures")
     if s.role == "student":
         st.caption(f"{s.student} · class `{s.class_code}`")
+    else:
+        st.caption("Practising alone")
     st.progress(min(s.round, 6) / 6)
     for i, name in enumerate(U.ROUND_NAMES):
         mark = "✓" if i < s.round else ("▶" if i == s.round else "·")

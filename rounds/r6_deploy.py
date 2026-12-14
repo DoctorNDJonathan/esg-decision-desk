@@ -35,8 +35,9 @@ def render(s):
             st.markdown(f":material/campaign: **This year's shocks ({len(U.active_shocks())})**: "
                         + "; ".join(SH.describe(x)[0] for x in U.active_shocks()) + ".")
             st.markdown(f"Without them, your shortlist accuracy would have been **{acc0:.1%}**; with them it is "
-                        f"**{acc:.1%}** ({(acc - acc0) * 100:+.1f} points). Next-year RMSE moved from "
-                        f"{calm.metrics('next')['rmse']:.2f} to {n['rmse']:.2f}."
+                        f"**{acc:.1%}** ({(acc - acc0) * 100:+.1f} points)."
+                        + (f" Next-year RMSE moved from {calm.metrics('next')['rmse']:.2f} to {n['rmse']:.2f}."
+                           if abs(calm.metrics('next')['rmse'] - n['rmse']) >= 0.005 else "")
                         + (f" Eligibility is now Rater A ≥ **{mandate}**, not {C.CUTOFF}." if mandate != C.CUTOFF else ""))
             st.caption("A model is fitted to the world as it was. Regulation, restatements and disclosure gaps "
                        "change the world it is used in (dataset shift).")
@@ -98,11 +99,34 @@ def render(s):
     st.download_button("Download my decision notebook (.ipynb)", notebook.build(d), "my_esg_decisions.ipynb",
                        mime="application/x-ipynb+json", type="primary", icon=":material/download:")
     st.caption("Open it in Google Colab (File → Upload notebook). Fill in the 'Why' lines before class.")
+    if s.get("role") == "solo":
+        _practise_shock(s)
     c1, c2 = st.columns(2)
     if c1.button("Try the what-if screen", key="to_whatif"):
         s.round = 7
         st.rerun()
     if c2.button("Start again", key="restart"):
-        for k in list(st.session_state):
+        keep = ("role", "class_code", "student", "shocks", "shock_ids", "ack")
+        for k in [k for k in st.session_state if k not in keep]:
             del st.session_state[k]
+        if s.get("role") == "solo":
+            s.shocks = []
+        s.round, s.decisions, s.locked = 0, {"name": s.get("student")} if s.get("student") else {}, {}
+        st.rerun()
+
+
+def _practise_shock(s):
+    """Practise mode: no instructor, so the student can play one shock on their own model."""
+    st.subheader("Practise: what if the world changes?")
+    st.markdown("In a class, your instructor announces shocks. Here you can try one on your own model and see "
+                "how your shortlist holds up.")
+    kind = st.selectbox("Shock", list(SH.KINDS), format_func=lambda k: SH.KINDS[k][0], key="solo_kind")
+    shock = {"kind": kind, **SH.KINDS[kind][2]}
+    st.caption(SH.describe(shock)[1])
+    a, b = st.columns(2)
+    if a.button("Apply this shock", key="solo_apply"):
+        s.shocks = [shock]
+        st.rerun()
+    if s.get("shocks") and b.button("Clear shocks", key="solo_clear"):
+        s.shocks = []
         st.rerun()
