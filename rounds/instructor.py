@@ -8,7 +8,7 @@ import streamlit as st
 import config as C
 from content import answer_key
 from engine import data, scoring, shocks as SH
-from rounds import classroom as CR, common as U
+from rounds import classroom as CR, common as U, leaderboard
 
 REFERENCE = {"missing": "median_flag", "model": "tree", "depth": 6, "min_leaf": 1}
 
@@ -99,6 +99,8 @@ def _results(code):
     st.plotly_chart(U.plotly_layout(fig, height=420), width="stretch")
     st.markdown("**Discuss:** who had a good process but an unlucky outcome, and who got lucky? "
                 "Outcome alone is a noisy judge of a decision.")
+    st.subheader("Leaderboard (what students see)")
+    leaderboard.show(code)
     st.download_button("Download results (CSV)", f.to_csv(index=False), file_name=f"esg-desk-{code}.csv",
                        mime="text/csv", key="dl_results")
 

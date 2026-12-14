@@ -94,6 +94,11 @@ def render(s):
     b.metric("Decision quality", f"{total} / 12")
     st.dataframe(pd.DataFrame({"Round": list(parts), "Points (of 2)": list(parts.values())})
                  .set_index("Round").T, width="stretch")
+    if s.get("role") == "student":
+        from rounds import leaderboard
+        rank, n_done = leaderboard.rank_of(s.class_code, s.student)
+        st.subheader(f"Class leaderboard: you are {rank} of {n_done} finished" if rank else "Class leaderboard")
+        leaderboard.show(s.class_code, s.student)
     st.markdown("**Discuss:** where did your process and your accuracy disagree? Which single decision "
                 "moved the shortlist most?")
     st.download_button("Download my decision notebook (.ipynb)", notebook.build(d), "my_esg_decisions.ipynb",
