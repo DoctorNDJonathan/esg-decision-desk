@@ -1,50 +1,82 @@
-"""Decision-quality rubric: up to 2 points per round, 12 in total.
-Separate from profit, so students see that a good outcome can follow a weak process and vice versa."""
+"""Two scores per student.
+
+1. Shortlist accuracy: share of next year's filers the student's model puts on the correct side
+   of the cut-off, judged against Rater A at the fund mandate's cut-off of 60.
+2. Decision quality: up to 2 points per round, 12 in total. Separate from accuracy, so students
+   see that a good outcome can follow a weak process and the reverse.
+"""
+import numpy as np
+
 import config as C
 
-USEFUL_CHARTS = {"class_balance", "buy_by_subsidy", "concern_by_outcome", "missing_income_by_outcome"}
-CEO_CHART_POINTS = {"profit_vs_baseline": 2, "profit_curve": 2, "confusion_matrix": 1, "roc_curve": 0}
+CHARTS = {   # Round 1 menu: key -> (title, useful?)
+    "score_hist": ("Spread of Rater A scores, with the cut-off", True),
+    "score_by_sector": ("Rater A score by sector", True),
+    "ghg_within_sector": ("GHG intensity vs score, coloured by sector", True),
+    "missing_vs_score": ("Score of companies that left a KPI blank vs those that reported", True),
+    "ghg_raw_scatter": ("GHG intensity vs score, all companies pooled", False),   # sector confound
+    "companies_by_band": ("Number of companies by market-cap band", False),
+    "complaints_hist": ("Spread of consumer complaints", False),
+    "women_hist": ("Spread of women in the workforce", False),
+}
+FIRST_LOOK = {"score_hist", "score_by_sector"}
+SLIDES = {   # Round 6 investment-committee slide -> points
+    "shortlist_errors": 2,      # the shortlist with wrongly included / excluded companies
+    "rater_overlap": 2,         # Rater A vs Rater B shortlists: what the fund depends on
+    "rules_depth3": 1,          # three-level rules: readable but hides the errors
+    "rmse_by_depth": 0,         # a modelling chart, not a decision chart
+}
 
 
 def r1_charts(charts):
-    useful = set(charts) & USEFUL_CHARTS
-    return 2 if "class_balance" in useful and len(useful) >= 2 else (1 if useful else 0)
+    useful = {c for c in charts if CHARTS[c][1]}
+    if useful & FIRST_LOOK and len(useful) >= 2:
+        return 2
+    return 1 if useful else 0
 
 
 def r2_missing(choice):
-    return {"median_plus_flag": 2, "median": 1, "mean": 1, "drop_rows": 0}[choice]
+    return {"median_flag": 2, "median": 1, "drop": 0, "zero": 0}[choice]
 
 
 def r3_features(features):
-    return 0 if C.LEAK_COL in features else 2
+    if C.LEAK_COL in features:
+        return 0
+    return 2 if "Sector" in features else 1          # sector is needed to compare like with like
 
 
-def r4_model(kind, depth=4):
+def r4_model(kind, val_rmse=None, best_tree_rmse=None):
+    """Baseline 0. Linear regression 2 (it wins on validation here). A tree earns 2 when its
+    validation RMSE is within 5% of the best depth's, otherwise 1 (too shallow or too deep)."""
     if kind == "baseline":
         return 0
-    if kind == "tree" and (depth <= 2 or depth >= 10):
-        return 1
-    return 2
+    if kind == "linear":
+        return 2
+    return 2 if val_rmse <= 1.05 * best_tree_rmse else 1
 
 
-def r5_threshold(chosen, best_val):
-    """Full marks near the validation profit peak OR near Elkan's cost / margin rule: both are defensible."""
-    from engine.business import elkan_threshold
-    gap = min(abs(chosen - best_val), abs(chosen - elkan_threshold()))
-    return 2 if gap <= 0.05 else (1 if gap <= 0.10 else 0)
+def r5_cutoff(cutoff, model_kind):
+    """The mandate's cut-off is 60. A small buffer (up to 65) guards against wrong inclusions.
+    Accepting the mean baseline puts the same score on everyone: no points."""
+    if model_kind == "baseline":
+        return 0
+    return 2 if C.CUTOFF <= cutoff <= 65 else (1 if 55 <= cutoff <= 70 else 0)
 
 
-def r6_chart(chart):
-    return CEO_CHART_POINTS[chart]
+def r6_slide(slide):
+    return SLIDES[slide]
 
 
-def total(d, best_val):
-    parts = {
-        "Understand": r1_charts(d["charts"]),
-        "Prepare": r2_missing(d["missing"]),
-        "Features": r3_features(d["features"]),
-        "Model": r4_model(d["model"], d.get("depth", 4)),
-        "Threshold": r5_threshold(d["threshold"], best_val),
-        "Present": r6_chart(d["ceo_chart"]),
-    }
+def total(d, val_rmse=None, best_tree_rmse=None):
+    parts = {"Understand": r1_charts(d["charts"]),
+             "Prepare": r2_missing(d["missing"]),
+             "Features": r3_features(d["features"]),
+             "Model": r4_model(d["model"], val_rmse, best_tree_rmse),
+             "Evaluate": r5_cutoff(d["cutoff"], d["model"]),
+             "Deploy": r6_slide(d["slide"])}
     return parts, sum(parts.values())
+
+
+def shortlist_accuracy(y_true, y_pred, cutoff):
+    """Student's shortlist (prediction >= their cut-off) vs Rater A's (score >= 60)."""
+    return float(((np.asarray(y_pred) >= cutoff) == (np.asarray(y_true) >= C.CUTOFF)).mean())

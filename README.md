@@ -1,65 +1,75 @@
-# EV Decision Desk
+# ESG Rating Desk
 
-**A Python simulator that teaches business-analytics decision making, scored in rupees.**
+**A decision-tree regressor simulator that teaches ESG analytics decisions in Python.**
 
-Students play a junior analyst at an EV dealership in Bengaluru deciding which leads get a home test drive.
-Across six CRISP-DM rounds they make the decisions a working analyst makes — which charts to study, how to treat
-missing data, which features to trust, which model to use, where to set the decision threshold, and how to
-present the result. Python runs every choice live on real data, and the payoff is revealed on next month's
-held-back leads.
+Students play an analyst at an Indian asset manager launching an ESG fund. They build a decision tree that
+predicts a company's ESG score (from a rating provider, "Rater A") from its BRSR Core disclosures, and use it
+to shortlist companies scoring 60 or more. Across six rounds they make the decisions a working analyst makes,
+Python runs every choice live, and the result is revealed on next year's held-back filers.
 
-**Live app:** _link added after deployment_ · **Entry:** PromptEd 2026 (CSITM, IIM Bangalore), Professional Track
+**All companies, KPIs and ratings are fictional.** Columns cover all nine attributes of SEBI's BRSR Core
+(circular SEBI/HO/CFD/CFD-SEC-2/P/CIR/2023/122, 12 July 2023).
+
+**Live app:** _link added after deployment_ · **Course:** BANA (Business Analytics using Python), Module 5: decision trees
 
 ## What students learn
-| Round | Decision | Planted lesson |
+Every number below is produced by `scripts/verify_numbers.py` and asserted in `tests/` ([docs/verified_numbers.md](docs/verified_numbers.md)).
+
+| Round | Decision | Lesson |
 | --- | --- | --- |
-| 1 Understand | Pick 3 of 8 charts | Start with the base rate; only 4 charts carry signal |
-| 2 Prepare | Treat missing values | Income is missing *not at random*; a "was missing" flag adds ₹9.5 lakh |
-| 3 Features | Choose columns | `Followup_Calls_Logged` is leakage: 98% validation accuracy, collapses next month |
-| 4 Model | Choose a model | Accuracy paradox: "nobody buys" is 82.5% accurate and earns ₹0 |
-| 5 Threshold | Set the cut-off | Profit peaks near cost ÷ margin = 0.25, not 0.5 (Elkan, 2001) |
-| 6 Deploy | Reveal + CEO slide | Validation promise vs reality; choosing a chart for a decision-maker |
+| 1 Understand | Pick 3 of 8 charts | Raw GHG intensity explains 28% of the score across all companies but 7% within a sector: compare like with like |
+| 2 Prepare | Treat blank KPIs | Blanks are missing not at random; fill-with-0 RMSE 10.04 vs median + "was blank" flag 9.00 |
+| 3 Features | Choose columns | `ESG_Fund_Ownership_Pct` is leakage: validation R² 0.92, next year 0.18 |
+| 4 Model | Baseline / linear / tree (depth, min leaf) | Best depth 6 (validation R² 0.65); at depth 15 train R² 1.00, validation 0.52. Small leaves give falsely confident scores |
+| 5 Evaluate | Set the shortlist cut-off | RMSE is not the decision: errors near 60 change the fund |
+| 6 Deploy | Score next year; pick a committee slide | Trees cannot extrapolate (renewables above 60% under-predicted by 5.5 points); Rater B correlates 0.54 with Rater A, so a model learns its rater, not the truth |
+| What-if | Move one company's KPIs | Its path through the tree and the cheapest change that crosses the cut-off |
 
-Every student gets two scores — **profit** on next month's leads and **decision quality** out of 12 — and
-downloads a **Colab notebook of their own decision path**, with blank "Why:" lines to defend in class.
+Two scores per student: **shortlist accuracy** on next year's filers and **decision quality** (2 points a round, 12 in all).
+A personalised Colab notebook of the student's choices downloads at the end and reproduces the app's numbers.
 
-## Run it locally
+A finding worth discussing: linear regression beats the tree on validation (R² 0.75 vs
+0.65), but the tree wins on next year's filers (R² 0.76 vs
+0.73).
+
+## Run it
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-streamlit run app.py
+streamlit run app.py          # the app
+pytest -q                     # every verified number, notebook = app, headless walkthrough
+python scripts/generate_data.py && python scripts/verify_numbers.py   # rebuild data and numbers
 ```
-Tests (numbers, notebook/app agreement, full click-through): `python -m pytest -q`
+Python 3.11 or 3.12. No API keys, no login.
 
-## For instructors
-- Instructor notes inside the app (Brief screen) use passcode `bana2026` — it hides spoilers, it is not security.
-- Every figure the app shows is locked in [`docs/verified_numbers.md`](docs/verified_numbers.md).
-- A sample completed notebook: [`notebooks/companion_colab.ipynb`](notebooks/companion_colab.ipynb).
-- Change the business assumptions (margin, cost per lead) in `config.py`; keep cost ÷ margin between 0.2 and 0.35.
+## Repository
+```
+app.py                 router (session state: round, decisions, locked)
+config.py              seed, paths, cut-off, instructor passcode
+engine/                plain Python, no Streamlit: raters, data, models, simulate, rules, scoring, notebook
+rounds/                thin Streamlit screens r0–r6 + what-if, charts, shared UI
+content/               debriefs and the "Show me the code" snippets
+scripts/               generate_data.py, verify_numbers.py
+data/                  companies.csv (600), next_year.csv (200), README.md (column dictionary)
+docs/                  brief, rater methodology, verified numbers, prompt log
+notebooks/             companion_colab.ipynb (instructor's completed run)
+tests/                 engine tests + headless walkthrough
+```
 
-## How it is built
-`engine/` is plain Python (no Streamlit): data, models, profit logic, scoring and notebook export. `rounds/` holds
-one thin screen per round. The code shown in "Show me the code" and written to the notebook lives in
-`content/code_snippets.py`, and a test checks it reproduces the app's rupee figures exactly.
-`scripts/prepare_data.py` rebuilds the data; `scripts/verify_numbers.py` recomputes every quoted number.
-
-## Data
-A stratified 20,000-row sample of the Kaggle **Playground Series S6E9** EV purchase training data
-(16,000 "this quarter" + 4,000 "next month"), shared with the author's permission. Two features are
-instructor-planted for teaching: `Followup_Calls_Logged` (leakage) and blanks in `Annual_Income_USD`
-(3% of buyers, 25% of non-buyers). Money values are illustrative assumptions.
-
-## Built with generative AI
-Designed, coded and tested with Claude (Anthropic) under the author's direction; see
-[`docs/prompt_log.md`](docs/prompt_log.md) for prompts, models and refinements.
-
-## Link to the deployed application
-https://ev-decision-desk-busvfdtvo37dv2okyd9zjm.streamlit.app/
+## Instructor notes
+- Passcode for the trap notes on the brief screen: set `INSTRUCTOR_CODE` in `config.py` (it hides notes from students; it is not a security control).
+- A careful path scores 12/12; keeping the leak, depth 15, fill-with-0 and a cut-off of 50 scores 1/12.
+- The notebook loads data from this repository's `main` branch, so it works in Colab once this version is on `main`.
 
 ## References
-- Elkan, C. (2001). The foundations of cost-sensitive learning. *IJCAI-01*, 973–977.
+- SEBI (2023). Circular SEBI/HO/CFD/CFD-SEC-2/P/CIR/2023/122, *BRSR Core*, 12 July 2023.
+- SEBI (2023). Circular SEBI/HO/IMD/IMD-I-PoD1/P/CIR/2023/125, *ESG schemes*, 20 July 2023.
+- Berg, F., Kölbel, J. F. & Rigobon, R. (2022). Aggregate confusion: The divergence of ESG ratings. *Review of Finance*, 26(6), 1315–1344.
+- Breiman, L., Friedman, J., Olshen, R. & Stone, C. (1984). *Classification and Regression Trees*. Wadsworth.
+- Hastie, T., Tibshirani, R. & Friedman, J. (2009). *The Elements of Statistical Learning* (2nd ed.), ch. 9.2. Springer.
 - Kaufman, S., Rosset, S., Perlich, C. & Stitelman, O. (2012). Leakage in data mining. *ACM TKDD*, 6(4).
-- Chernikova, O. et al. (2020). Simulation-based learning in higher education: A meta-analysis. *Review of Educational Research*, 90(4), 499–541.
-- Provost, F. & Fawcett, T. (2013). *Data Science for Business*. O'Reilly.
+- Little, R. J. A. & Rubin, D. B. (2019). *Statistical Analysis with Missing Data* (3rd ed.). Wiley.
+- Rudin, C. (2019). Stop explaining black box machine learning models for high stakes decisions. *Nature Machine Intelligence*, 1, 206–215.
+- Wachter, S., Mittelstadt, B. & Russell, C. (2018). Counterfactual explanations without opening the black box. *Harvard Journal of Law & Technology*, 31(2).
 
-MIT licence · © 2026 Nikhil D Jonathan, XIME Bengaluru
+Author: Nikhil D Jonathan, XIME Bengaluru · MIT licence

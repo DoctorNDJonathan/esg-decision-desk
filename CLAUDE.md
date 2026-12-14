@@ -1,3 +1,15 @@
+# ESG Rating Desk: build notes for Claude Code
+
+Brief: docs/ESG_RATING_DESK_BRIEF.md (phases, acceptance checks, working rules). Rater method:
+docs/rater_methodology.md. Every number shown must come from scripts/verify_numbers.py and be asserted in tests/.
+engine/ is plain Python (no Streamlit); rounds/ are thin screens. Ask before deleting or overwriting files.
+After each phase append to docs/prompt_log.md. Work happens on branch claude/project-thread-n7zuxo;
+main is the live EV Decision Desk (PromptEd 2026 entry) until Nikhil approves a merge.
+
+---
+
+_Previous brief (EV Decision Desk), kept for reference:_
+
 # EV Decision Desk — build brief for Claude Code
 
 PromptEd 2026 entry (CSITM IIM Bangalore, Professional Track). Solo author: Nikhil, XIME Bengaluru.

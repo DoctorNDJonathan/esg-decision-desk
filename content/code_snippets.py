@@ -1,8 +1,20 @@
-"""The Python shown in each round's "Show me the code" panel and written into the
-student's downloadable notebook. Each snippet runs on its own in Colab, in order,
-and mirrors what engine/ actually did for that choice."""
+"""The Python shown in each round's "Show me the code" panel and written into the student's
+notebook. Run in order in Colab, the snippets reproduce engine/simulate.py exactly."""
+import config as C
 
-DATA_URL = "https://raw.githubusercontent.com/DoctorNDJonathan/ev-decision-desk/main/data"
+DATA_URL = C.DATA_URL
+
+CHART_CODE = {
+    "score_hist": f'df[target].plot.hist(bins=30, title="Rater A score"); plt.axvline({C.CUTOFF}, ls="--")',
+    "score_by_sector": 'df.boxplot(column=target, by="Sector", rot=45)',
+    "ghg_within_sector": 'sns.scatterplot(data=df, x="GHG_Intensity", y=target, hue="Sector"); plt.xscale("log")',
+    "missing_vs_score": ('df.groupby(df[["Water_Intensity", "LTIFR"]].isna().any(axis=1))[target].mean()'
+                         '.plot.bar(title="Mean score: KPI left blank?")'),
+    "ghg_raw_scatter": 'df.plot.scatter(x="GHG_Intensity", y=target, logx=True)',
+    "companies_by_band": 'df["Market_Cap_Band"].value_counts().plot.bar()',
+    "complaints_hist": 'df["Consumer_Complaints"].plot.hist(bins=20)',
+    "women_hist": 'df["Women_Workforce_Pct"].plot.hist(bins=20)',
+}
 
 
 def setup():
@@ -10,23 +22,10 @@ def setup():
 import matplotlib.pyplot as plt, seaborn as sns
 from sklearn.model_selection import train_test_split
 
-df = pd.read_csv("{DATA_URL}/train.csv")
-target = "Will_Buy_EV"
-MARGIN, COST = 48_000, 12_000   # INR per sale, INR per lead (assumptions)
-train, valid = train_test_split(df, test_size=0.25, stratify=df[target], random_state=42)
-print(df.shape, "buy rate:", round(df[target].mean(), 3))'''
-
-
-CHART_CODE = {
-    "class_balance": 'df[target].value_counts(normalize=True).plot.bar(title="Share of leads who bought")',
-    "buy_by_subsidy": 'df.groupby("Subsidy_Available")[target].mean().plot.bar(title="Buy rate by subsidy")',
-    "concern_by_outcome": 'sns.boxplot(data=df, x=target, y="Environmental_Concern_Level")',
-    "missing_income_by_outcome": 'df.groupby(df["Annual_Income_USD"].isna())[target].mean().plot.bar(title="Buy rate: income missing?")',
-    "age_by_outcome": 'sns.histplot(data=df, x="Age", hue=target, element="step")',
-    "buy_by_gender": 'df.groupby("Gender")[target].mean().plot.bar(title="Buy rate by gender")',
-    "buy_by_car_type": 'df.groupby("Current_Car_Type")[target].mean().plot.bar(title="Buy rate by current car")',
-    "buy_by_city": 'df.groupby("City_Type")[target].mean().plot.bar(title="Buy rate by city type")',
-}
+df = pd.read_csv("{DATA_URL}/companies.csv")     # fictional companies
+target = "{C.TARGET}"
+train, valid = train_test_split(df, test_size={C.VALID_SHARE}, random_state={C.SEED})
+print(df.shape, "| mean score:", round(df[target].mean(), 1))'''
 
 
 def r1(charts):
@@ -34,67 +33,64 @@ def r1(charts):
 
 
 def r2(missing):
-    if missing == "drop_rows":
-        return '''train = train.dropna(subset=["Annual_Income_USD"])   # rows with blank income removed
-print("rows left:", len(train), "| buy rate now:", round(train[target].mean(), 3))
-impute = dict(strategy="median", add_indicator=False)
-# Note: next month, leads with blank income cannot be scored, so they are never called.'''
-    flag = missing == "median_plus_flag"
-    strategy = "mean" if missing == "mean" else "median"
-    return f'''print(train.isna().mean().round(3))   # share missing per column
-impute = dict(strategy="{strategy}", add_indicator={flag})   # add_indicator adds a "was missing" column'''
+    head = 'print(train[["Water_Intensity", "LTIFR"]].isna().mean().round(3))   # share left blank\n'
+    if missing == "zero":
+        return head + 'impute = dict(strategy="constant", fill_value=0)   # blanks become 0'
+    if missing == "drop":
+        return head + ('train = train.dropna(subset=[c for c in ["Water_Intensity", "LTIFR"] if c in features])'
+                       '   # run after Round 3\nimpute = dict(strategy="median", add_indicator=False)')
+    flag = missing == "median_flag"
+    return head + f'impute = dict(strategy="median", add_indicator={flag})   # add_indicator adds "was blank" columns'
 
 
 def r3(features):
-    return f'''features = {features!r}
-X_train, y_train = train[features], train[target]
-X_valid, y_valid = valid[features], valid[target]'''
+    return f"features = {list(features)!r}"
 
 
-def r4(kind, depth=4):
-    est = {
-        "baseline": 'DummyClassifier(strategy="most_frequent")',
-        "logistic": "LogisticRegression(max_iter=2000)",
-        "tree": f"DecisionTreeClassifier(max_depth={depth}, min_samples_leaf=50, random_state=42)",
-        "forest": "RandomForestClassifier(n_estimators=200, min_samples_leaf=20, random_state=42)",
-    }[kind]
-    return f'''from sklearn.compose import make_column_transformer, make_column_selector
-from sklearn.pipeline import make_pipeline
+def r4(kind, depth=6, min_leaf=1):
+    est = {"baseline": 'DummyRegressor(strategy="mean")',
+           "linear": "LinearRegression()",
+           "tree": f"DecisionTreeRegressor(max_depth={depth}, min_samples_leaf={min_leaf}, random_state={C.SEED})"}[kind]
+    scale = ", StandardScaler()" if kind == "linear" else ""
+    return f'''from sklearn.compose import ColumnTransformer, make_column_selector
+from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import StandardScaler, OneHotEncoder
-from sklearn.dummy import DummyClassifier
-from sklearn.linear_model import LogisticRegression
-from sklearn.tree import DecisionTreeClassifier
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.metrics import accuracy_score, roc_auc_score
+from sklearn.dummy import DummyRegressor
+from sklearn.linear_model import LinearRegression
+from sklearn.tree import DecisionTreeRegressor
+from sklearn.metrics import mean_squared_error, r2_score
 
-prep = make_column_transformer(
-    (make_pipeline(SimpleImputer(**impute), StandardScaler()), make_column_selector(dtype_include="number")),
-    (OneHotEncoder(handle_unknown="ignore"), make_column_selector(dtype_exclude="number")))
-model = make_pipeline(prep, {est}).fit(X_train, y_train)
-p_valid = model.predict_proba(X_valid)[:, 1]
-print("accuracy at 0.5:", round(accuracy_score(y_valid, p_valid >= 0.5), 3))
-print("AUC:", round(roc_auc_score(y_valid, p_valid), 3))'''
-
-
-def r5(threshold):
-    return f'''from sklearn.metrics import confusion_matrix
-
-def profit(y, p, t):
-    tn, fp, fn, tp = confusion_matrix(y, (p >= t).astype(int), labels=[0, 1]).ravel()
-    return tp * (MARGIN - COST) - fp * COST
-
-grid = np.round(np.arange(0.02, 0.99, 0.01), 2)
-curve = pd.Series([profit(y_valid, p_valid, t) for t in grid], index=grid)
-curve.plot(title="Validation profit (INR) by threshold"); plt.axvline({threshold}, ls="--"); plt.show()
-print("my threshold {threshold}:", profit(y_valid, p_valid, {threshold}))
-print("best threshold:", curve.idxmax(), "| Elkan rule COST/MARGIN =", COST / MARGIN)'''
+prep = ColumnTransformer([
+    ("num", make_pipeline(SimpleImputer(**impute){scale}), make_column_selector(dtype_include="number")),
+    ("cat", make_pipeline(SimpleImputer(strategy="most_frequent"), OneHotEncoder(handle_unknown="ignore")),
+     make_column_selector(dtype_exclude="number"))], verbose_feature_names_out=False)
+model = Pipeline([("prep", prep), ("model", {est})]).fit(train[features], train[target])
+p_valid = model.predict(valid[features])
+print("train R2:", round(r2_score(train[target], model.predict(train[features])), 3))
+print("validation RMSE:", round(mean_squared_error(valid[target], p_valid) ** 0.5, 2),
+      "| R2:", round(r2_score(valid[target], p_valid), 3))'''
 
 
-def r6(threshold, missing="median"):
-    skip = ('\np_next[nxt["Annual_Income_USD"].isna().to_numpy()] = 0   # unscorable leads are not called'
-            if missing == "drop_rows" else "")
-    return f'''nxt = pd.read_csv("{DATA_URL}/next_month.csv")   # the leads you had to decide on
-p_next = model.predict_proba(nxt[features])[:, 1]{skip}
-calls = p_next >= {threshold}
-print("leads called:", calls.sum(), "| profit next month:", profit(nxt[target], p_next, {threshold}))'''
+def r5(cutoff):
+    return f'''cutoff = {cutoff}
+in_true, in_pred = valid[target] >= {C.CUTOFF}, p_valid >= cutoff
+print("wrongly included:", (~in_true & in_pred).sum(), "| wrongly excluded:", (in_true & ~in_pred).sum())
+print((valid[target] - p_valid).groupby(valid["Sector"]).apply(lambda e: (e ** 2).mean() ** 0.5).round(2))'''
+
+
+def r6(cutoff):
+    return f'''nxt = pd.read_csv("{DATA_URL}/next_year.csv")      # next year's new filers
+p_next = model.predict(nxt[features])
+rmse_next = mean_squared_error(nxt[target], p_next) ** 0.5
+shortlist_acc = ((p_next >= {cutoff}) == (nxt[target] >= {C.CUTOFF})).mean()
+print("next-year RMSE:", round(rmse_next, 2), "| shortlist accuracy:", round(shortlist_acc, 3))
+both = ((nxt[target] >= {C.CUTOFF}) & (nxt["{C.RATER_B}"] >= {C.CUTOFF})).sum()
+print("Rater A shortlist:", (nxt[target] >= {C.CUTOFF}).sum(), "| also on Rater B's:", both)'''
+
+
+def full(d):
+    """Every round's code in order: what the notebook runs."""
+    return "\n\n".join([setup(), r3(d["features"]), r2(d["missing"]),
+                        r4(d["model"], d.get("depth", 6), d.get("min_leaf", 1)),
+                        r5(d["cutoff"]), r6(d["cutoff"])])

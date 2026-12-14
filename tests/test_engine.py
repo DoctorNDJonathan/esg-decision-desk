@@ -1,76 +1,202 @@
-"""Every number the app or the notes quote must reproduce here (docs/verified_numbers.json)."""
+"""Every number the app or the docs quote must reproduce here (docs/verified_numbers.json)."""
+import hashlib
 import json
+import sys
 from pathlib import Path
+
+import matplotlib
+import numpy as np
 import pytest
+
 import config as C
-from engine import business as B, simulate, scoring
 from content import code_snippets as S
+from engine import data, notebook, raters, rules, scoring, simulate
 
-V = json.loads((Path(__file__).resolve().parents[1] / "docs/verified_numbers.json").read_text())["models"]
-CLEAN = [f for f in simulate.ALL_FEATURES if f != C.LEAK_COL]
+matplotlib.use("Agg")
+ROOT = Path(__file__).resolve().parents[1]
+V = json.loads((ROOT / "docs/verified_numbers.json").read_text())
+BEST = V["best_depth"]
+CLEAN = data.clean_features()
+LEAK = CLEAN + [C.LEAK_COL]
 
 
-def test_elkan_threshold_is_cost_over_margin():
-    assert B.elkan_threshold() == pytest.approx(C.COST_PER_CALL / C.MARGIN_PER_SALE) == pytest.approx(0.25)
-
-
-def test_profit_arithmetic():
-    assert B.profit_from_counts(10, 5) == 10 * 36_000 - 5 * 12_000
+def close(got, want, tol=1e-4):
+    return abs(got - want) <= tol
 
 
 @pytest.fixture(scope="module")
-def clean():
-    return simulate.run({"model": "logistic", "missing": "median", "features": CLEAN})
+def frames():
+    return data.load()
 
 
-def test_baseline_has_high_accuracy_and_zero_profit():
-    r = simulate.run({"model": "baseline", "features": CLEAN})
-    assert r.accuracy("next") == pytest.approx(V["baseline_clean"]["next_acc_05"], abs=1e-4)
-    assert r.profit("next", 0.5) == 0
+def run(frames, **dec):
+    return simulate.run(dec, *frames)
 
 
-def test_logistic_clean_matches_verified(clean):
-    v = V["logistic_clean"]
-    assert clean.profit("next", 0.5) == v["next_profit_05"]
-    assert clean.best_val_threshold() == v["best_threshold_val"]
-    assert clean.profit("next", 0.25) == v["next_profit_elkan"]
+# ---------------------------------------------------------------- data and raters
+def test_generator_is_reproducible(tmp_path):
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import generate_data
+    generate_data.main(tmp_path)
+    for name in ["companies.csv", "next_year.csv"]:
+        new = hashlib.md5((tmp_path / name).read_bytes()).hexdigest()
+        old = hashlib.md5((C.DATA_DIR / name).read_bytes()).hexdigest()
+        assert new == old, name
 
 
-def test_leakage_looks_great_then_fails():
-    r = simulate.run({"model": "logistic", "features": CLEAN + [C.LEAK_COL]})
-    v = V["logistic_leak"]
-    assert r.accuracy("val") == pytest.approx(v["val_acc_05"], abs=1e-4)
-    assert r.profit("next", 0.5) == v["next_profit_05"]
-    assert r.profit("next", 0.5) < 0.1 * V["logistic_clean"]["next_profit_05"]
+def test_target_distribution(frames):
+    a = frames[0][C.TARGET]
+    assert close(a.mean(), V["rater_a"]["mean"], 0.005) and close(a.std(), V["rater_a"]["sd"], 0.005)
+    assert close((a >= C.CUTOFF).mean(), V["rater_a"]["share_at_or_above_cutoff"])
 
 
-def test_missing_flag_beats_median():
-    r = simulate.run({"model": "logistic", "missing": "median_plus_flag", "features": CLEAN})
-    assert r.profit("next", 0.25) == V["logistic_clean_median_plus_flag"]["next_profit_elkan"]
-    assert r.profit("next", 0.25) > V["logistic_clean"]["next_profit_elkan"]
+def test_rater_divergence(frames):
+    this = frames[0]
+    corr = np.corrcoef(this[C.TARGET], this[C.RATER_B])[0, 1]
+    assert close(corr, V["raters"]["corr_a_b"]) and 0.45 <= corr <= 0.65
 
 
-def test_drop_rows_leaves_leads_unscored():
-    r = simulate.run({"model": "logistic", "missing": "drop_rows", "features": CLEAN})
-    assert r.n_unscorable_next > 0
+def test_leak_blank_next_year_and_gates_hold(frames):
+    this, nxt = frames
+    assert this[C.LEAK_COL].notna().all() and nxt[C.LEAK_COL].isna().all()
+    silent = this[C.MISSING_COLS].isna().any(axis=1)
+    assert (this.loc[silent, C.TARGET] <= raters.DISCLOSURE_CAP).all()
+    assert (this.loc[this["Controversies"] >= 2, C.TARGET] <= 50).all()
+    assert (this.loc[this["BRSR_Core_Assured"] == "No", C.TARGET] <= raters.ASSURANCE_CAP).all()
 
 
-def test_rubric_total():
-    d = dict(charts=["class_balance", "buy_by_subsidy", "age_by_outcome"], missing="median_plus_flag",
-             features=CLEAN, model="logistic", threshold=0.22, ceo_chart="profit_vs_baseline")
-    parts, total = scoring.total(d, best_val=0.21)
-    assert total == 12 and len(parts) == 6
+def test_all_phase1_checks_pass():
+    assert all(V["checks_pass"].values())
 
 
-@pytest.mark.parametrize("missing", ["median", "median_plus_flag", "drop_rows"])
-def test_snippets_reproduce_engine_profit(missing, tmp_path):
-    """The code students download must give the same rupees the app showed them."""
-    d = {"model": "forest", "missing": missing, "features": CLEAN, "threshold": 0.25}
-    code = "\n".join([S.setup(), S.r2(missing), S.r3(CLEAN), S.r4("forest"), S.r5(0.25),
-                      S.r6(0.25, missing)]).replace(S.DATA_URL, str(C.DATA_DIR))
-    code += "\nRESULT = profit(nxt[target], p_next, 0.25)"
+# ---------------------------------------------------------------- models
+def test_depth_curve_matches(frames):
+    curve = simulate.depth_curve({"features": CLEAN}, this=frames[0], nxt=frames[1])
+    for row, want in zip(curve.to_dict("records"), V["depth_curve"]):
+        for k in ["train_rmse", "train_r2", "val_rmse", "val_r2"]:
+            assert close(row[k], want[k]), (row["depth"], k)
+    assert int(curve.loc[curve["val_rmse"].idxmin(), "depth"]) == V["best_depth"]
+
+
+@pytest.mark.parametrize("key, dec", [
+    ("mean_baseline", dict(model="baseline", features=CLEAN)),
+    ("linear_clean", dict(model="linear", features=CLEAN)),
+    ("tree_clean_best", dict(model="tree", depth=BEST, features=CLEAN)),
+    ("tree_leak_best", dict(model="tree", depth=BEST, features=LEAK)),
+    ("linear_leak", dict(model="linear", features=LEAK)),
+    ("tree_depth15", dict(model="tree", depth=15, features=CLEAN)),
+])
+def test_model_metrics_match(frames, key, dec):
+    r = run(frames, **dec)
+    for which, part in [("train", "train"), ("valid", "validation"), ("next", "next_year")]:
+        got, want = r.metrics(which), V[key][part]
+        for k in ["rmse", "mae", "r2", "shortlist_accuracy"]:
+            assert close(got[k], want[k]), (key, part, k)
+        assert got["wrongly_included"] == want["wrongly_included"]
+        assert got["wrongly_excluded"] == want["wrongly_excluded"]
+
+
+def test_leak_looks_great_then_fails(frames):
+    clean, leak = run(frames, depth=BEST, features=CLEAN), run(frames, depth=BEST, features=LEAK)
+    assert leak.metrics("valid")["r2"] > 0.9 > clean.metrics("valid")["r2"]
+    assert leak.metrics("next")["r2"] < clean.metrics("next")["r2"] - 0.3
+
+
+@pytest.mark.parametrize("opt", ["drop", "zero", "median", "median_flag"])
+def test_missing_options_match(frames, opt):
+    r = run(frames, missing=opt, depth=BEST, features=CLEAN)
+    want = V["missing_options"][opt]
+    assert len(r.train) == want["rows_used"] and close(r.metrics("valid")["rmse"], want["rmse"])
+
+
+def test_extrapolation_and_overlap(frames):
+    r = run(frames, depth=BEST, features=CLEAN)
+    ex = r.extrapolation()
+    assert ex["n_above"] == V["extrapolation"]["n_above_60"]
+    assert close(ex["mean_error_above"], V["extrapolation"]["mean_error_above_60"], 0.005)
+    assert r.rater_overlap() == V["tree_clean_best_overlap"]
+
+
+# ---------------------------------------------------------------- downloaded code = app
+PATHS = [dict(missing="median_flag", model="tree", depth=BEST, min_leaf=1, cutoff=60, features=CLEAN),
+         dict(missing="zero", model="tree", depth=15, min_leaf=1, cutoff=55, features=LEAK),
+         dict(missing="drop", model="linear", cutoff=62, features=CLEAN),
+         dict(missing="median", model="tree", depth=4, min_leaf=10, cutoff=60, features=CLEAN[:-3]),
+         dict(missing="median_flag", model="baseline", cutoff=60, features=CLEAN)]
+
+
+@pytest.mark.parametrize("d", PATHS)
+def test_notebook_code_matches_engine(frames, d):
+    code = S.full(d).replace(S.DATA_URL, str(C.DATA_DIR))
     ns = {}
-    import matplotlib
-    matplotlib.use("Agg")
     exec(code, ns)
-    assert ns["RESULT"] == simulate.run(d).profit("next", 0.25)
+    r = simulate.run(d, *frames)
+    np.testing.assert_allclose(ns["p_next"], r.next_p, rtol=0, atol=1e-9)
+    m = r.metrics("next", d["cutoff"])
+    assert abs(ns["rmse_next"] - m["rmse"]) < 1e-9
+    acc = scoring.shortlist_accuracy(frames[1][C.TARGET], r.next_p, d["cutoff"])
+    assert abs(ns["shortlist_acc"] - acc) < 1e-9
+    assert abs(m["shortlist_accuracy"] - acc) < 1e-9          # engine and rubric agree
+
+
+def test_notebook_builds():
+    import nbformat
+    d = dict(PATHS[0], charts=["score_hist", "score_by_sector", "ghg_raw_scatter"], name="Test")
+    nb = nbformat.reads(notebook.build(d), as_version=4)
+    nbformat.validate(nb)
+    assert sum(c.cell_type == "code" for c in nb.cells) == 7
+
+
+# ---------------------------------------------------------------- rules
+def test_depth3_rules_are_readable(frames):
+    r = run(frames, depth=3, features=CLEAN)
+    text = rules.rules_text(r.model)
+    lines = text.splitlines()
+    assert 2 <= len(lines) <= 8 and all(ln.startswith("IF ") and "THEN score" in ln for ln in lines)
+    assert "was left blank" in text                      # the tree finds Rater A's disclosure gate
+    assert sum(x["companies"] for x in rules.rules(r.model)) == len(r.train)
+
+
+def test_path_reproduces_every_prediction(frames):
+    r = run(frames, depth=BEST, features=CLEAN)
+    X = r.nxt[r.features]
+    for i in range(len(X)):
+        p = rules.path(r.model, X.iloc[[i]])
+        assert abs(p["score"] - r.next_p[i]) < 1e-9
+        assert len(p["steps"]) <= BEST
+
+
+# ---------------------------------------------------------------- rubric
+def _tree_scores(frames, **dec):
+    best = simulate.depth_curve({k: v for k, v in dec.items() if k in ("missing", "features", "min_leaf")},
+                                this=frames[0], nxt=frames[1])["val_rmse"].min()
+    return run(frames, **dec).metrics("valid")["rmse"], best
+
+
+def test_careful_path_scores_12(frames):
+    d = dict(charts=["score_hist", "score_by_sector", "missing_vs_score"], missing="median_flag",
+             features=CLEAN, model="tree", depth=BEST, min_leaf=1, cutoff=62, slide="shortlist_errors")
+    v, best = _tree_scores(frames, **{k: d[k] for k in ("missing", "features", "model", "depth", "min_leaf")})
+    parts, total = scoring.total(d, v, best)
+    assert total == 12, parts
+
+
+def test_careless_path_scores_at_most_3(frames):
+    d = dict(charts=["ghg_raw_scatter", "companies_by_band", "women_hist"], missing="zero",
+             features=LEAK, model="tree", depth=15, min_leaf=1, cutoff=50, slide="rmse_by_depth")
+    v, best = _tree_scores(frames, **{k: d[k] for k in ("missing", "features", "model", "depth", "min_leaf")})
+    parts, total = scoring.total(d, v, best)
+    assert total <= 3, parts
+
+
+def test_sample_notebook_matches_engine(frames):
+    """notebooks/companion_colab.ipynb was executed end to end; its printed results equal the engine's."""
+    import nbformat
+    nb = nbformat.read(ROOT / "notebooks/companion_colab.ipynb", as_version=4)
+    last = [o["text"] for c in nb.cells if c.cell_type == "code" for o in c.get("outputs", [])
+            if o.get("name") == "stdout"][-1]
+    d = dict(PATHS[0], cutoff=62)
+    r = simulate.run(d, *frames)
+    acc = scoring.shortlist_accuracy(frames[1][C.TARGET], r.next_p, 62)
+    assert f"next-year RMSE: {round(r.metrics('next', 62)['rmse'], 2)}" in last
+    assert f"shortlist accuracy: {round(acc, 3)}" in last

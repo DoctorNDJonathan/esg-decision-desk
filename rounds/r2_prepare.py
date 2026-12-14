@@ -1,34 +1,37 @@
 import streamlit as st
+
 import config as C
 from content import code_snippets as S, debriefs as D
-from engine import data, scoring
-from rounds import common as U
+from engine import scoring
+from rounds import charts, common as U
 
-OPTIONS = {
-    "drop_rows": "Drop the rows with missing values",
-    "mean": "Fill blanks with the column mean",
-    "median": "Fill blanks with the column median",
-    "median_plus_flag": "Fill with the median and add a \"was missing\" flag",
-}
+OPTIONS = {"drop": "Drop companies with a blank", "zero": "Fill blanks with 0",
+           "median": "Fill blanks with the median", "median_flag": "Median + a \"was blank\" flag"}
 
 
 def render(s):
     U.header(2, "Prepare the data",
-             "Some leads skipped questions on the enquiry form. How will you handle the gaps?")
-    train, _ = U.load()
-    miss = train.drop(columns=[C.ID_COL, C.TARGET]).isna().mean()
-    miss = miss[miss > 0].rename("Share missing").to_frame()
-    st.dataframe(miss.map(lambda v: f"{v:.1%}"), width="content")
+             "Some companies left **water intensity** or **LTIFR** (injury rate) blank in their BRSR. "
+             "How should the model treat a blank?")
+    this, _ = U.load()
+    st.dataframe(this[C.MISSING_COLS].isna().mean().rename("Share left blank").map("{:.1%}".format),
+                 width="content")
     locked = U.is_locked("r2")
-    choice = st.radio("Your treatment", list(OPTIONS), format_func=OPTIONS.get, key="r2_choice",
+    choice = st.radio("Treatment", list(OPTIONS), format_func=OPTIONS.get, key="r2_choice",
                       disabled=locked, index=None)
     if not U.lock_button("r2", {"missing": choice}, disabled=choice is None):
         return
-    tr, _ = data.validation_split(train)
-    blank = train[C.MNAR_COL].isna()
-    U.show_code(S.r2(s.decisions["missing"]))
-    st.metric("Decision quality this round", f"{scoring.r2_missing(s.decisions['missing'])} / 2")
-    U.debrief(D.R2.format(miss_rate=train.loc[blank, C.TARGET].mean(),
-                          fill_rate=train.loc[~blank, C.TARGET].mean(),
-                          dropped=int(tr[C.MNAR_COL].isna().sum())))
+    d = s.decisions
+    rows = [{"Option": OPTIONS[o], "RMSE": U.run({"missing": o, "model": "tree", "depth": 6,
+                                                  "min_leaf": 1, "features": U.clean_features()})
+             .metrics("valid")["rmse"]} for o in OPTIONS]
+    st.plotly_chart(charts.rmse_bars(rows, "Validation error with a standard depth-6 tree",
+                                     OPTIONS[d["missing"]]), width="stretch")
+    U.show_code(S.r2(d["missing"]))
+    U.points(scoring.r2_missing(d["missing"]))
+    blank = this[C.MISSING_COLS].isna().any(axis=1)
+    full = U.run({"missing": "median_flag", "features": U.clean_features()})
+    dropped = len(full.train) - len(U.run({"missing": "drop", "features": U.clean_features()}).train)
+    U.debrief(D.R2.format(blank_mean=this.loc[blank, C.TARGET].mean(),
+                          report_mean=this.loc[~blank, C.TARGET].mean(), dropped=dropped))
     U.next_button()

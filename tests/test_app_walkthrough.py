@@ -1,15 +1,18 @@
-"""Headless click-through of all seven screens (streamlit.testing)."""
-import pytest
+"""Headless click-through of every screen (streamlit.testing)."""
+import json
+
 from streamlit.testing.v1 import AppTest
+
 import config as C
-from engine import simulate
+from engine import data
 
-ALL = simulate.ALL_FEATURES
-CLEAN = [f for f in ALL if f != C.LEAK_COL]
+ALL = data.all_features()
+CLEAN = data.clean_features()
+BEST = json.loads((C.ROOT / "docs/verified_numbers.json").read_text())["best_depth"]
 
 
-def walk(features, missing, model, threshold, charts, ceo):
-    at = AppTest.from_file(str(C.ROOT / "app.py"), default_timeout=120).run()
+def walk(charts, missing, features, model, depth, cutoff, slide, leaf=1):
+    at = AppTest.from_file(str(C.ROOT / "app.py"), default_timeout=300).run()
     at.button(key="next_0").click().run()
     at.multiselect(key="r1_pick").set_value(charts).run()
     at.button(key="lock_r1").click().run(); at.button(key="next_1").click().run()
@@ -18,10 +21,13 @@ def walk(features, missing, model, threshold, charts, ceo):
     at.multiselect(key="r3_feats").set_value(features).run()
     at.button(key="lock_r3").click().run(); at.button(key="next_3").click().run()
     at.radio(key="r4_kind").set_value(model).run()
+    if model == "tree":
+        at.slider(key="r4_depth").set_value(depth).run()
+        at.slider(key="r4_leaf").set_value(leaf).run()
     at.button(key="lock_r4").click().run(); at.button(key="next_4").click().run()
-    at.slider(key="r5_t").set_value(threshold).run()
+    at.slider(key="r5_cut").set_value(cutoff).run()
     at.button(key="lock_r5").click().run(); at.button(key="next_5").click().run()
-    at.radio(key="r6_pick").set_value(ceo).run()
+    at.radio(key="r6_pick").set_value(slide).run()
     at.button(key="lock_r6").click().run()
     assert not at.exception, at.exception
     return at
@@ -32,14 +38,23 @@ def metric(at, label):
 
 
 def test_careful_analyst_path():
-    at = walk(CLEAN, "median_plus_flag", "logistic", 0.25,
-              ["class_balance", "buy_by_subsidy", "concern_by_outcome"], "profit_vs_baseline")
+    at = walk(["score_hist", "score_by_sector", "missing_vs_score"], "median_flag", CLEAN, "tree", BEST, 62,
+              "shortlist_errors")
     assert metric(at, "Decision quality") == "12 / 12"
-    assert metric(at, "Profit next month") == "₹1.77 crore"      # verified: 1,76,64,000
+    at.button(key="to_whatif").click().run()
+    assert not at.exception, at.exception
+    assert any(m.label == "Predicted score" for m in at.metric)
 
 
-def test_leaky_default_path():
-    at = walk(ALL, "drop_rows", "tree", 0.5,
-              ["age_by_outcome", "buy_by_gender", "buy_by_city"], "roc_curve")
-    assert metric(at, "Decision quality") == "2 / 12"
+def test_careless_path():
+    at = walk(["ghg_raw_scatter", "companies_by_band", "women_hist"], "zero", ALL, "tree", 15, 50,
+              "rmse_by_depth")
+    total = int(metric(at, "Decision quality").split(" / ")[0])
+    assert total <= 3
     assert any("Leakage" in e.value for e in at.error)
+
+
+def test_linear_path_runs():
+    at = walk(["score_hist", "score_by_sector", "ghg_within_sector"], "median_flag", CLEAN, "linear", 6, 60,
+              "rater_overlap")
+    assert metric(at, "Decision quality") == "12 / 12"

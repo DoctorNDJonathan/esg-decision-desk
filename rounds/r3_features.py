@@ -1,45 +1,40 @@
-import numpy as np
 import pandas as pd
-import plotly.express as px
 import streamlit as st
-from sklearn.metrics import roc_auc_score
+from sklearn.tree import DecisionTreeRegressor
+
 import config as C
 from content import code_snippets as S, debriefs as D
-from engine import simulate
-from rounds import common as U
+from engine import data
+from rounds import charts, common as U
 
 
 @st.cache_data
-def signal_strength(train):
-    """Univariate AUC per feature (0.5 = no signal, 1.0 = perfect)."""
-    y = train[C.TARGET]
+def signal():
+    """R² of a 2-level tree on each column alone (training rows), a quick univariate screen."""
+    tr, _ = data.validation_split(U.load()[0])
     out = {}
-    for f in simulate.ALL_FEATURES:
-        x = train[f]
-        if not pd.api.types.is_numeric_dtype(x):
-            x = x.map(train.groupby(f)[C.TARGET].mean())
-        x = x.fillna(x.median())
-        a = roc_auc_score(y, x)
-        out[f] = max(a, 1 - a)
-    return pd.Series(out).sort_values()
+    for f in U.all_features():
+        x = tr[[f]]
+        if pd.api.types.is_numeric_dtype(x[f]):
+            x = x.fillna(x[f].median())
+        else:
+            x = pd.get_dummies(x[f].astype(str))
+        out[f] = DecisionTreeRegressor(max_depth=2, random_state=C.SEED).fit(x, tr[C.TARGET]).score(x, tr[C.TARGET])
+    return pd.Series(out, name="r2").rename_axis("feature").sort_values()
 
 
 def render(s):
     U.header(3, "Choose the features",
-             "These are the columns in this quarter's file. The chart shows how strongly each one, on its own, "
-             "separates buyers from non-buyers. Untick any column you don't want the model to use.")
-    train, _ = U.load()
-    sig = signal_strength(train)
-    fig = px.bar(sig.reset_index(), x=0, y="index", orientation="h", color_discrete_sequence=[U.COL["teal"]],
-                 labels={"0": "Signal strength (univariate AUC)", "index": ""})
-    fig.update_xaxes(range=[0.45, 1.0])
-    st.plotly_chart(U.plotly_layout(fig, height=420), width="stretch")
+             f"This year's file has **{len(U.all_features())} input columns**. The chart shows how much of the "
+             "score each one explains on its own. Untick any column you don't want the model to use.")
+    st.plotly_chart(charts.signal_bars(signal()), width="stretch")
     locked = U.is_locked("r3")
-    feats = st.multiselect("Features the model may use", simulate.ALL_FEATURES,
-                           default=simulate.ALL_FEATURES, key="r3_feats", disabled=locked)
+    feats = st.multiselect("Columns the model may use", U.all_features(), default=U.all_features(),
+                           key="r3_feats", disabled=locked)
     if not U.lock_button("r3", {"features": feats}, disabled=len(feats) == 0):
         return
-    U.show_code(S.r3(s.decisions["features"]))
-    st.success(f"Locked: {len(s.decisions['features'])} features. The consequences show up in later rounds.")
-    U.debrief(D.R3)
+    f = s.decisions["features"]
+    U.show_code(S.r3(f))
+    st.success(D.R3_LOCKED.format(n=len(f)))
+    st.caption("Points for this round are revealed in Round 6.")
     U.next_button()
