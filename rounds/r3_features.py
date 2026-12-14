@@ -3,7 +3,7 @@ import streamlit as st
 from sklearn.tree import DecisionTreeRegressor
 
 import config as C
-from content import code_snippets as S, debriefs as D
+from content import code_snippets as S, data_dictionary as DD, debriefs as D
 from engine import data
 from rounds import charts, common as U
 
@@ -27,6 +27,9 @@ def render(s):
     U.header(3, "Choose the features",
              f"This year's file has **{len(U.all_features())} input columns**. The chart shows how much of the "
              "score each one explains on its own. Untick any column you don't want the model to use.")
+    with st.expander("Data dictionary: what each column means", expanded=False):
+        st.caption("Values are fictional. Definitions follow the public frameworks linked in each row.")
+        st.markdown(DD.table(U.all_features()))
     st.plotly_chart(charts.signal_bars(signal()), width="stretch")
     locked = U.is_locked("r3")
     feats = st.multiselect("Columns the model may use", U.all_features(), default=U.all_features(),
