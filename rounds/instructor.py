@@ -18,7 +18,7 @@ def _pick_class(s):
     st.caption("Classes are held in the app's memory and end when the app restarts or sleeps.")
     a, b = st.columns(2)
     with a.form("new_class"):
-        title = st.text_input("New class name", placeholder="BANA Module 5, Section A", key="new_title")
+        title = st.text_input("New class name", placeholder="e.g. Section A, 14 Dec", key="new_title")
         if st.form_submit_button("Open a new class", type="primary"):
             s.class_code = CR.create_class(title)
             st.rerun()

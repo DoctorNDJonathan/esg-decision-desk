@@ -10,7 +10,7 @@ Python runs every choice live, and the result is revealed on next year's held-ba
 **All companies, KPIs and ratings are fictional.** Columns cover all nine attributes of SEBI's BRSR Core
 (circular SEBI/HO/CFD/CFD-SEC-2/P/CIR/2023/122, 12 July 2023).
 
-**Live app:** _link added after deployment_ · **Course:** BANA (Business Analytics using Python), Module 5: decision trees
+**Live app:** https://esg-decision-desk-busvfdtvo37dv2okyd9zjm.streamlit.app/ · **Course:** BANA (Business Analytics using Python), Module 5: decision trees
 
 ## What students learn
 Every number below is produced by `scripts/verify_numbers.py` and asserted in `tests/` ([docs/verified_numbers.md](docs/verified_numbers.md)).
