@@ -3,7 +3,7 @@ import streamlit as st
 
 import config as C
 from content import code_snippets as S, debriefs as D
-from engine import notebook, rules, scoring
+from engine import notebook, rules, scoring, shocks as SH
 from rounds import charts, common as U
 
 SLIDES = {"shortlist_errors": "A. Next year's shortlist, with wrongly included and excluded companies",
@@ -20,13 +20,26 @@ def render(s):
              f"shortlists every company predicted at **{d['cutoff']} or more**. Rater A has now scored them too.")
     r = U.run(d)
     v, n = r.metrics("valid", d["cutoff"]), r.metrics("next", d["cutoff"])
-    acc = scoring.shortlist_accuracy(nxt[C.TARGET], r.next_p, d["cutoff"])
+    mandate = r.decisions["mandate"]
+    acc = scoring.shortlist_accuracy(r.nxt[C.TARGET], r.next_p, d["cutoff"], mandate)
     c = st.columns(4)
     c[0].metric("Next-year RMSE", f"{n['rmse']:.2f}", f"{n['rmse'] - v['rmse']:+.2f} vs validation",
                 delta_color="inverse")
     c[1].metric("Next-year R²", f"{n['r2']:.3f}", f"{n['r2'] - v['r2']:+.3f} vs validation")
     c[2].metric("Shortlist accuracy", f"{acc:.1%}")
     c[3].metric("Shortlisted by your model", n["shortlisted"])
+    if U.active_shocks():
+        calm = U.run(d, shocked=False)
+        acc0 = scoring.shortlist_accuracy(calm.nxt[C.TARGET], calm.next_p, d["cutoff"])
+        with st.container(border=True):
+            st.markdown(f":material/campaign: **This year's shocks ({len(U.active_shocks())})**: "
+                        + "; ".join(SH.describe(x)[0] for x in U.active_shocks()) + ".")
+            st.markdown(f"Without them, your shortlist accuracy would have been **{acc0:.1%}**; with them it is "
+                        f"**{acc:.1%}** ({(acc - acc0) * 100:+.1f} points). Next-year RMSE moved from "
+                        f"{calm.metrics('next')['rmse']:.2f} to {n['rmse']:.2f}."
+                        + (f" Eligibility is now Rater A ≥ **{mandate}**, not {C.CUTOFF}." if mandate != C.CUTOFF else ""))
+            st.caption("A model is fitted to the world as it was. Regulation, restatements and disclosure gaps "
+                       "change the world it is used in (dataset shift).")
     if C.LEAK_COL in d["features"]:
         st.error(D.R6_LEAK.format(val_r2=v["r2"], next_r2=n["r2"], acc=acc), icon=":material/warning:")
     else:
@@ -72,8 +85,11 @@ def render(s):
     st.divider()
     st.header("Your scorecard")
     parts, total = scoring.total(d, r.metrics("valid")["rmse"], curve["val_rmse"].min())
+    if s.get("role") == "student":
+        from rounds import classroom as CR
+        CR.report(s.class_code, s.student, round=6, accuracy=acc, quality=total)
     a, b = st.columns(2)
-    a.metric("Shortlist accuracy", f"{acc:.1%}", help="Share of next year's filers on the correct side of 60")
+    a.metric("Shortlist accuracy", f"{acc:.1%}", help=f"Share of next year's filers on the correct side of {mandate}")
     b.metric("Decision quality", f"{total} / 12")
     st.dataframe(pd.DataFrame({"Round": list(parts), "Points (of 2)": list(parts.values())})
                  .set_index("Round").T, width="stretch")

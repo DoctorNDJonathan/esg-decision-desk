@@ -31,6 +31,10 @@ def render(s):
         st.caption("Values are fictional. Definitions follow the public frameworks linked in each row.")
         st.markdown(DD.table(U.all_features()))
     st.plotly_chart(charts.signal_bars(signal()), width="stretch")
+    for x in U.active_shocks():
+        if x["kind"] == "ban":
+            st.warning(f"Shock: `{x['column']}` will be blank for next year's filers. A model that leans on it "
+                       "will be guessing in Round 6.", icon=":material/campaign:")
     locked = U.is_locked("r3")
     feats = st.multiselect("Columns the model may use", U.all_features(), default=U.all_features(),
                            key="r3_feats", disabled=locked)
