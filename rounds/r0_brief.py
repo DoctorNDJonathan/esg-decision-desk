@@ -6,7 +6,7 @@ from rounds import common as U
 
 def render(s):
     this, nxt = U.load()
-    st.caption("ESG RATING DESK · A DECISION-TREE SIMULATOR FOR ESG INVESTING")
+    st.caption("ESG DECISION DESK · A DECISION-TREE SIMULATOR FOR ESG INVESTING")
     st.title("Your first week as an ESG analyst")
     st.markdown(f"""
 **Kaveri Asset Management** is launching an ESG fund. SEBI's rules for ESG schemes require at least
