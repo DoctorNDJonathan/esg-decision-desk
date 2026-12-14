@@ -139,3 +139,65 @@ def test_student_full_path_with_shocks():
     inst.run()
     row = inst.dataframe[0].value.set_index("Student").loc["Ravi"]
     assert row["Round"] == 6 and 0 < row["Shortlist accuracy"] <= 1
+
+
+def test_answer_key_uses_verified_numbers():
+    import json
+    from content import answer_key
+    v = json.loads((C.ROOT / "docs/verified_numbers.json").read_text())
+    md = answer_key.markdown()
+    assert f"Best depth {v['best_depth']}" in md
+    assert f"{v['tree_leak_best']['next_year']['r2']:.2f}" in md
+    assert f"{v['missing_options']['median_flag']['rmse']:.2f}" in md
+
+
+def test_instructor_views_and_practise_shock():
+    from tests.test_app_walkthrough import BEST, CLEAN, walk
+    inst = _app()
+    inst.text_input(key="login_pw").input(C.INSTRUCTOR_CODE)
+    inst.button[[b.label for b in inst.button].index("Open the instructor desk")].click().run()
+    inst.button[[b.label for b in inst.button].index("Open a new class")].click().run()
+    assert [t.label for t in inst.tabs] == ["Class", "Shocks", "Results", "Answer key"]
+    assert any("Careful path" in m.value for m in inst.markdown)
+    assert not inst.exception
+
+    at = walk(["score_hist", "score_by_sector", "missing_vs_score"], "median_flag", CLEAN, "tree", BEST, 62,
+              "shortlist_errors")
+    assert not any("Without them" in m.value for m in at.markdown)
+    at.selectbox(key="solo_kind").set_value("controversy").run()
+    at.button(key="solo_apply").click().run()
+    assert not at.exception, at.exception
+    assert any("Without them, your shortlist accuracy" in m.value for m in at.markdown)
+    at.button(key="restart").click().run()
+    assert at.session_state["role"] == "solo" and at.session_state["round"] == 0
+
+
+def test_leaderboard_ranks_on_decision_quality_then_accuracy():
+    from rounds import classroom as CR, leaderboard
+    code = CR.create_class("Board test")
+    for name, q, acc in [("A", 10, 0.95), ("B", 12, 0.80), ("C", 12, 0.90), ("D", None, None)]:
+        CR.join(code, name)
+        if q is not None:
+            CR.report(code, name, round=6, quality=q, accuracy=acc)
+        else:
+            CR.report(code, name, round=3)
+    done, working = leaderboard.table(code)
+    assert done["Student"].tolist() == ["C", "B", "A"]
+    assert done["Rank"].tolist() == [1, 2, 3]
+    assert working["Student"].tolist() == ["D"]
+    assert leaderboard.rank_of(code, "B") == (2, 3) and leaderboard.rank_of(code, "D") == (None, 3)
+
+
+def test_student_opens_leaderboard():
+    from rounds import classroom as CR
+    code = CR.create_class("Board view")
+    CR.join(code, "Z"); CR.report(code, "Z", round=6, quality=11, accuracy=0.86)
+    at = _app()
+    at.text_input(key="login_code").input(code)
+    at.text_input(key="login_name").input("Y")
+    at.button[[b.label for b in at.button].index("Join class")].click().run()
+    at.button(key="open_board").click().run()
+    assert not at.exception, at.exception
+    assert any(h.value == "How the class is doing" for h in at.header)
+    at.button(key="board_back").click().run()
+    assert not any(h.value == "How the class is doing" for h in at.header)

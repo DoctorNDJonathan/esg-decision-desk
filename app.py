@@ -2,7 +2,7 @@
 import streamlit as st
 
 from engine import shocks as SH
-from rounds import classroom as CR, common as U
+from rounds import classroom as CR, common as U, leaderboard
 from rounds import (instructor, login, r0_brief, r1_understand, r2_prepare, r3_features, r4_model, r5_evaluate,
                     r6_deploy, whatif)
 
@@ -65,6 +65,8 @@ with st.sidebar:
     st.caption("Decision-tree regression on BRSR Core disclosures")
     if s.role == "student":
         st.caption(f"{s.student} · class `{s.class_code}`")
+    else:
+        st.caption("Practising alone")
     st.progress(min(s.round, 6) / 6)
     for i, name in enumerate(U.ROUND_NAMES):
         mark = "✓" if i < s.round else ("▶" if i == s.round else "·")
@@ -76,8 +78,14 @@ with st.sidebar:
             for x in s.shocks:
                 st.caption("· " + SH.describe(x)[0])
         watch_shocks(s.class_code)
+        if st.button("Class leaderboard", key="open_board", icon=":material/leaderboard:"):
+            s.show_board = True
+            st.rerun()
     st.divider()
     st.button("Sign out", on_click=sign_out, key="signout")
     st.caption("Companies and ratings are fictional. MIT licence · Nikhil D Jonathan, XIME Bengaluru")
 
-SCREENS[s.round].render(s)
+if s.role == "student" and s.get("show_board"):
+    leaderboard.render(s)
+else:
+    SCREENS[s.round].render(s)

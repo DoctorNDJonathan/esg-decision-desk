@@ -1,7 +1,7 @@
 import streamlit as st
 
 import config as C
-from rounds import classroom as CR, common as U
+from rounds import common as U
 
 
 def render(s):
@@ -37,10 +37,4 @@ the same ones a working analyst makes, and Python will run every choice for real
     else:
         s.decisions["name"] = st.text_input("Your name or team (optional, appears on your notebook)", key="r0_name")
 
-    with st.expander("Instructor notes"):
-        if st.text_input("Passcode", type="password", key="instr") == CR.instructor_code():
-            st.markdown(f"""Planted traps: (1) sector confound in raw GHG intensity; (2) water intensity and LTIFR
-are missing not at random, and Rater A caps blank filers at 45; (3) `{C.LEAK_COL}` is leakage, blank next
-year; (4) deep trees overfit; (5) renewables above 60% next year are outside the training range;
-(6) Rater B disagrees with Rater A. Every number: docs/verified_numbers.md.""")
     U.next_button("Start Round 1")

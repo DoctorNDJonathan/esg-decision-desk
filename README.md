@@ -10,7 +10,7 @@ Python runs every choice live, and the result is revealed on next year's held-ba
 **All companies, KPIs and ratings are fictional.** Columns cover all nine attributes of SEBI's BRSR Core
 (circular SEBI/HO/CFD/CFD-SEC-2/P/CIR/2023/122, 12 July 2023).
 
-**Live app:** _link added after deployment_ · **Course:** BANA (Business Analytics using Python), Module 5: decision trees
+**Live app:** https://esg-decision-desk-busvfdtvo37dv2okyd9zjm.streamlit.app/ · **Course:** BANA (Business Analytics using Python), Module 5: decision trees
 
 ## What students learn
 Every number below is produced by `scripts/verify_numbers.py` and asserted in `tests/` ([docs/verified_numbers.md](docs/verified_numbers.md)).
@@ -60,6 +60,7 @@ tests/                 engine tests + headless walkthrough
 - **Instructor passcode.** In Streamlit Community Cloud, open the app's Settings → Secrets and add `INSTRUCTOR_CODE = "your-passcode"`. Without it the public default in `config.py` is used, which anyone reading this repo can see.
 - **Running a class.** Sign in as Instructor, open a class, and read the six-character class code out to students. They choose Student, enter the code and their name. The desk shows each student's round, and after Round 6 their shortlist accuracy and decision-quality score.
 - **Shocks.** From the desk you can announce: a tighter fund mandate (new cut-off), a withdrawn column (blank next year), a sector emissions restatement, a disclosure gap (weaker filers leave water and LTIFR blank; Rater A caps them at 45) or a controversy wave (Rater A caps at 50). Shocks change next year's filers only, so they bite in Round 6; students see them at once and can adapt any round they have not locked. The desk shows the effect on a reference model.
+- **Leaderboard.** Students open "Class leaderboard" from the sidebar at any time, and see their rank on the Round 6 scorecard. It ranks on decision quality first and uses shortlist accuracy to break ties. The same board is on the desk's Results tab.
 - **Limits.** Classes, students and shocks are kept in the app's memory, not a database. They reset when the app restarts or sleeps, so open the class shortly before the session. "Practise alone" needs no code.
 - A careful path scores 12/12; keeping the leak, depth 15, fill-with-0 and a cut-off of 50 scores 1/12.
 - The notebook loads data from this repository's `main` branch, so it works in Colab once this version is on `main`.
