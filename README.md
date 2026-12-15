@@ -32,6 +32,17 @@ A finding worth discussing: linear regression beats the tree on validation (R² 
 0.65), but the tree wins on next year's filers (R² 0.76 vs
 0.73).
 
+## PromptEd 2026 submission
+Professional Track entry. The submission documents are in [docs/submission/](docs/submission/):
+[concept note](docs/submission/concept_note.md) · [teaching note](docs/submission/teaching_note.md) ·
+[prompt log](docs/submission/prompt_log.md) · [form answers](docs/submission/form_answers.md) ·
+[demo video script](docs/submission/demo_video_script.md). The full build history is in [docs/prompt_log.md](docs/prompt_log.md).
+
+Why this design works in class:
+- Active learning raises exam scores and lowers failure rates compared with lectures (Freeman et al., 2014).
+- Simulation-based learning has a large positive effect on complex skills in higher education (Chernikova et al., 2020).
+- Ranking on decision quality, not outcome, avoids rewarding luck (Baron & Hershey, 1988).
+
 ## Run it
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -40,7 +51,7 @@ streamlit run app.py          # the app
 pytest -q                     # every verified number, notebook = app, headless walkthrough
 python scripts/generate_data.py && python scripts/verify_numbers.py   # rebuild data and numbers
 ```
-Python 3.11 or 3.12. No API keys, no login.
+Python 3.11 or 3.12. No API keys. Class logins use a class code and a name; no accounts or passwords are stored.
 
 ## Repository
 ```
@@ -69,7 +80,10 @@ tests/                 engine tests + headless walkthrough
 - SEBI (2023). Circular SEBI/HO/CFD/CFD-SEC-2/P/CIR/2023/122, *BRSR Core*, 12 July 2023.
 - SEBI (2023). Circular SEBI/HO/IMD/IMD-I-PoD1/P/CIR/2023/125, *ESG schemes*, 20 July 2023.
 - Berg, F., Kölbel, J. F. & Rigobon, R. (2022). Aggregate confusion: The divergence of ESG ratings. *Review of Finance*, 26(6), 1315–1344.
+- Baron, J. & Hershey, J. C. (1988). Outcome bias in decision evaluation. *Journal of Personality and Social Psychology*, 54(4), 569–579.
 - Breiman, L., Friedman, J., Olshen, R. & Stone, C. (1984). *Classification and Regression Trees*. Wadsworth.
+- Chernikova, O., Heitzmann, N., Stadler, M., Holzberger, D., Seidel, T. & Fischer, F. (2020). Simulation-based learning in higher education: A meta-analysis. *Review of Educational Research*, 90(4), 499–541.
+- Freeman, S. et al. (2014). Active learning increases student performance in science, engineering, and mathematics. *PNAS*, 111(23), 8410–8415.
 - Hastie, T., Tibshirani, R. & Friedman, J. (2009). *The Elements of Statistical Learning* (2nd ed.), ch. 9.2. Springer.
 - Kaufman, S., Rosset, S., Perlich, C. & Stitelman, O. (2012). Leakage in data mining. *ACM TKDD*, 6(4).
 - Little, R. J. A. & Rubin, D. B. (2019). *Statistical Analysis with Missing Data* (3rd ed.). Wiley.
