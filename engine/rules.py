@@ -64,17 +64,17 @@ def path(pipe, company):
     """Steps one company takes through the tree. `company` is a one-row DataFrame of inputs."""
     prep, tree, names = _parts(pipe)
     cats, t = _categories(prep), tree.tree_
-    x = np.asarray(prep.transform(company), dtype=float)[0]
+    x = np.asarray(pipe[:-1].transform(company), dtype=float)[0]
     steps, node = [], 0
     while t.children_left[node] != -1:
         f, thr = t.feature[node], t.threshold[node]
         left = x[f] <= thr
         value = x[f]
         steps.append({"test": condition(names[f], thr, left, cats), "feature": names[f],
-                      "value": float(value), "threshold": float(thr)})
+                      "value": float(value), "threshold": float(thr), "went_left": bool(left)})
         node = t.children_left[node] if left else t.children_right[node]
     return {"steps": steps, "score": float(t.value[node][0][0]),
-            "companies": int(t.n_node_samples[node])}
+            "companies": int(t.n_node_samples[node]), "spread": float(np.sqrt(t.impurity[node]))}
 
 
 def leaf_sizes(pipe):
@@ -90,18 +90,16 @@ def counterfactuals(pipe, company, cutoff, scales, medians, allowed=None, top=3)
     candidates. Cost = size of the change in standard deviations of that KPI (scales). A blank KPI
     starts from the median, and the change also means disclosing it.
     """
-    _, tree, names = _parts(pipe)
-    t = tree.tree_
     base = float(pipe.predict(company)[0])
     want_up = base < cutoff
+    sector = company["Sector"].iloc[0] if "Sector" in company else None
     out = []
     for col in company.columns:
         if col not in scales or (allowed is not None and col not in allowed):
             continue
-        if col not in names:
+        thr = split_points(pipe, col, sector)
+        if not thr:
             continue
-        idx = names.index(col)
-        thr = np.unique(t.threshold[t.feature == idx])
         old = company[col].iloc[0]
         blank = pd.isna(old)
         start = medians[col] if blank else float(old)
@@ -136,12 +134,33 @@ def tree_figure(pipe, max_depth=3):
     return fig
 
 
-def split_points(pipe, col):
-    """Sorted thresholds where the tree splits on KPI `col` (raw units). A tree's prediction is
-    constant between these, so a what-if score only moves when a value crosses one of them."""
+def split_points(pipe, col, sector=None):
+    """Sorted thresholds where the tree splits on KPI `col` (raw units), including splits on a
+    column engineered from it in Round 2 (log, or relative to `sector`'s median). A tree's
+    prediction is constant between these, so a what-if score only moves when a value crosses one."""
     _, tree, names = _parts(pipe)
-    if col not in names:
-        return []
     t = tree.tree_
     inner = t.children_left != -1
-    return sorted(float(x) for x in np.unique(t.threshold[inner & (t.feature == names.index(col))]))
+    out = set()
+    if col in names:
+        out |= {float(x) for x in np.unique(t.threshold[inner & (t.feature == names.index(col))])}
+    eng = pipe.named_steps.get("eng")
+    if eng is not None:
+        for i, name in enumerate(names):
+            if name.startswith(col + "_") and (name.endswith("_log") or name.endswith("_vs_Sector")):
+                for x in np.unique(t.threshold[inner & (t.feature == i)]):
+                    raw = eng.to_raw(name, float(x), sector)
+                    if raw and raw[0] == col:
+                        out.add(raw[1])
+    return sorted(out)
+
+
+def model_fixes(runs, company, actual, mandate, cutoff):
+    """How the student's own settings would have treated this company: one row per tree depth.
+    `runs` maps depth -> fitted pipeline. The decision is right when (prediction >= cutoff)
+    matches (actual >= mandate)."""
+    rows = []
+    for depth, pipe in runs.items():
+        p = float(pipe.predict(company)[0])
+        rows.append({"depth": depth, "predicted": p, "right": (p >= cutoff) == (actual >= mandate)})
+    return pd.DataFrame(rows)

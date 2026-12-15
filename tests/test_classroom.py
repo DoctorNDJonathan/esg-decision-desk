@@ -7,7 +7,7 @@ import config as C
 from engine import data, raters, scoring, shocks as SH, simulate
 
 THIS, NXT = data.load()
-REF = {"missing": "median_flag", "model": "tree", "depth": 6, "features": data.clean_features()}
+REF = {"missing": "median_flag", "depth": 6, "features": data.clean_features()}
 
 
 def test_no_shocks_changes_nothing():
@@ -26,7 +26,7 @@ def test_mandate_moves_truth_next_year_only():
     base = simulate.run(REF, THIS, NXT)
     assert r.metrics("valid") == base.metrics("valid")
     assert r.frame("next")["In_by_rater_a"].sum() == int((NXT[C.TARGET] >= 70).sum())
-    assert scoring.r5_cutoff(72, "tree", 70) == 2 and scoring.r5_cutoff(62, "tree", 70) == 0
+    assert scoring.r5_cutoff(72, 70) == 2 and scoring.r5_cutoff(62, 70) == 0
 
 
 def test_ban_blanks_column():
@@ -125,7 +125,6 @@ def test_student_full_path_with_shocks():
     at.button(key="lock_r2").click().run(); at.button(key="next_2").click().run()
     at.multiselect(key="r3_feats").set_value(CLEAN).run()
     at.button(key="lock_r3").click().run(); at.button(key="next_3").click().run()
-    at.radio(key="r4_kind").set_value("tree").run()
     at.slider(key="r4_depth").set_value(BEST).run()
     at.button(key="lock_r4").click().run(); at.button(key="next_4").click().run()
     assert any("mandate moved" in w.value for w in at.warning)
@@ -161,15 +160,17 @@ def test_instructor_views_and_practise_shock():
     assert any("Careful path" in m.value for m in inst.markdown)
     assert not inst.exception
 
-    at = walk(["score_hist", "score_by_sector", "missing_vs_score"], "median_flag", CLEAN, "tree", BEST, 62,
+    at = walk(["score_hist", "score_by_sector", "missing_vs_score"], "median_flag", CLEAN, BEST, 62,
               "shortlist_errors")
     assert not any("Without them" in m.value for m in at.markdown)
     at.selectbox(key="solo_kind").set_value("controversy").run()
     at.button(key="solo_apply").click().run()
     assert not at.exception, at.exception
     assert any("Without them, your shortlist accuracy" in m.value for m in at.markdown)
-    at.button(key="restart").click().run()
-    assert at.session_state["role"] == "solo" and at.session_state["round"] == 0
+    at.selectbox(key="reopen_from").set_value(1).run()
+    at.button(key="new_attempt").click().run()                # a new attempt replaces "start again"
+    assert at.session_state["role"] == "solo" and at.session_state["round"] == 1
+    assert at.session_state["attempt"] == 2 and not at.session_state["locked"]
 
 
 def test_leaderboard_ranks_on_decision_quality_then_accuracy():

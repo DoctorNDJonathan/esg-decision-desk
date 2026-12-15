@@ -28,9 +28,12 @@ the same ones a working analyst makes, and Python will run every choice for real
     st.caption("**All companies, KPIs and ratings are fictional.** Columns follow SEBI's BRSR Core "
                "(circular, 12 July 2023). Rater A's method is in docs/rater_methodology.md.")
     st.markdown("**The six rounds:** 1 Understand the data · 2 Prepare it · 3 Choose features · "
-                "4 Choose and tune a model · 5 Evaluate against the fund's cut-off · 6 Deploy on next year's filers.")
+                "4 Tune a decision tree · 5 Evaluate against the fund's cut-off · 6 Deploy on next year's filers.")
     st.markdown("You get **two scores**: how accurately your shortlist matches Rater A next year, and a "
-                "decision-quality score out of 12. A good process and a lucky outcome are not the same thing.")
+                "decision-quality score out of 12. A good process and a lucky outcome are not the same thing. "
+                "You may **submit up to three times**: after Round 6 you can reopen a round, and every version is "
+                "saved so you can compare the scores. Use the **Back** button at the top of each round to look "
+                "again at an earlier stage.")
     if s.get("role") == "student":
         st.markdown(f"Signed in as **{s.student}** in class `{s.class_code}`. Your instructor may announce "
                     "shocks during the class; they appear at the top of the page.")

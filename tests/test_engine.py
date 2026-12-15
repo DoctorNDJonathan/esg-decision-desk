@@ -79,12 +79,9 @@ def test_depth_curve_matches(frames):
 
 
 @pytest.mark.parametrize("key, dec", [
-    ("mean_baseline", dict(model="baseline", features=CLEAN)),
-    ("linear_clean", dict(model="linear", features=CLEAN)),
-    ("tree_clean_best", dict(model="tree", depth=BEST, features=CLEAN)),
-    ("tree_leak_best", dict(model="tree", depth=BEST, features=LEAK)),
-    ("linear_leak", dict(model="linear", features=LEAK)),
-    ("tree_depth15", dict(model="tree", depth=15, features=CLEAN)),
+    ("tree_clean_best", dict(depth=BEST, features=CLEAN)),
+    ("tree_leak_best", dict(depth=BEST, features=LEAK)),
+    ("tree_depth15", dict(depth=15, features=CLEAN)),
 ])
 def test_model_metrics_match(frames, key, dec):
     r = run(frames, **dec)
@@ -118,11 +115,12 @@ def test_extrapolation_and_overlap(frames):
 
 
 # ---------------------------------------------------------------- downloaded code = app
-PATHS = [dict(missing="median_flag", model="tree", depth=BEST, min_leaf=1, cutoff=60, features=CLEAN),
-         dict(missing="zero", model="tree", depth=15, min_leaf=1, cutoff=55, features=LEAK),
-         dict(missing="drop", model="linear", cutoff=62, features=CLEAN),
-         dict(missing="median", model="tree", depth=4, min_leaf=10, cutoff=60, features=CLEAN[:-3]),
-         dict(missing="median_flag", model="baseline", cutoff=60, features=CLEAN)]
+PATHS = [dict(missing="median_flag", depth=BEST, min_leaf=1, cutoff=60, features=CLEAN),
+         dict(missing="zero", depth=15, min_leaf=1, cutoff=55, features=LEAK),
+         dict(missing="drop", depth=5, min_leaf=3, cutoff=62, features=CLEAN, engineered=["blank_count"]),
+         dict(missing="median", depth=4, min_leaf=10, cutoff=60, features=CLEAN[:-3]),
+         dict(missing="median_flag", depth=5, min_leaf=1, cutoff=60, features=CLEAN,
+              engineered=["blank_count", "sector_relative", "log_ghg"])]
 
 
 @pytest.mark.parametrize("d", PATHS)
@@ -170,6 +168,52 @@ def test_tree_figure_draws_the_fitted_tree(frames):
     assert sizes == sorted(sizes) and sizes[0] < sizes[-1]
 
 
+@pytest.mark.parametrize("key", ["none", "blank_count", "sector_relative", "log_ghg", "all_three"])
+def test_feature_engineering_matches(frames, key):
+    eng = {"none": [], "all_three": ["blank_count", "sector_relative", "log_ghg"]}.get(key, [key])
+    want = V["feature_engineering"][key]
+    curve = simulate.depth_curve({"features": CLEAN, "engineered": eng}, this=frames[0], nxt=frames[1])
+    assert int(curve.loc[curve["val_rmse"].idxmin(), "depth"]) == want["best_depth"]
+    assert close(curve["val_rmse"].min(), want["val_rmse"])
+    assert close(float(curve.loc[curve["depth"] == 6, "val_rmse"].iloc[0]), want["val_rmse_depth6"])
+    r = run(frames, depth=want["best_depth"], features=CLEAN, engineered=eng)
+    assert close(r.metrics("next")["rmse"], want["next_year_rmse"])
+
+
+def test_log_transform_builds_the_same_tree(frames):
+    """A tree uses only the order of values: training predictions are identical after a log."""
+    a = run(frames, depth=BEST, features=CLEAN)
+    b = run(frames, depth=BEST, features=CLEAN, engineered=["log_ghg"])
+    np.testing.assert_array_equal(a.train_p, b.train_p)
+    assert (a.valid_p != b.valid_p).sum() <= 2
+
+
+def test_engineered_features_learn_from_training_rows_only(frames):
+    r = run(frames, depth=BEST, features=CLEAN, engineered=["sector_relative"])
+    eng = r.model.named_steps["eng"]
+    by_sector, _ = eng.medians_["GHG_Intensity"]
+    assert by_sector == r.train.groupby("Sector")["GHG_Intensity"].median().to_dict()
+    pts = rules.split_points(r.model, "GHG_Intensity", "Cement")    # splits on the ratio map back to raw units
+    assert all(p > 0 for p in pts)
+
+
+def test_wrong_decision_explained(frames):
+    r = run(frames, depth=BEST, features=CLEAN)
+    f = r.frame("valid")
+    wrong = f[f["In_by_model"] != f["In_by_rater_a"]]
+    assert len(wrong) == V["tree_clean_best"]["validation"]["wrongly_included"] + \
+        V["tree_clean_best"]["validation"]["wrongly_excluded"]
+    num = [c for c in CLEAN if c in r.train and r.train[c].dtype.kind in "if"]
+    for cid in wrong[C.ID_COL][:5]:
+        company = r.valid.loc[r.valid[C.ID_COL] == cid, r.features]
+        p = rules.path(r.model, company)
+        assert abs(p["score"] - float(wrong.set_index(C.ID_COL).loc[cid, "Predicted"])) < 1e-9
+        cf = rules.counterfactuals(r.model, company, 60, r.train[num].std().to_dict(),
+                                   r.train[num].median().to_dict(), allowed=num)
+        for c in cf["changes"]:                           # each change flips the decision
+            assert (c["new_score"] >= 60) != (p["score"] >= 60)
+
+
 def test_split_points_are_where_the_prediction_steps(frames):
     r = run(frames, depth=BEST, features=CLEAN)
     root = r.model.named_steps["model"].tree_
@@ -198,16 +242,16 @@ def _tree_scores(frames, **dec):
 
 def test_careful_path_scores_12(frames):
     d = dict(charts=["score_hist", "score_by_sector", "missing_vs_score"], missing="median_flag",
-             features=CLEAN, model="tree", depth=BEST, min_leaf=1, cutoff=62, slide="shortlist_errors")
-    v, best = _tree_scores(frames, **{k: d[k] for k in ("missing", "features", "model", "depth", "min_leaf")})
+             features=CLEAN, depth=BEST, min_leaf=1, cutoff=62, slide="shortlist_errors")
+    v, best = _tree_scores(frames, **{k: d[k] for k in ("missing", "features", "depth", "min_leaf")})
     parts, total = scoring.total(d, v, best)
     assert total == 12, parts
 
 
 def test_careless_path_scores_at_most_3(frames):
     d = dict(charts=["ghg_raw_scatter", "companies_by_band", "women_hist"], missing="zero",
-             features=LEAK, model="tree", depth=15, min_leaf=1, cutoff=50, slide="rmse_by_depth")
-    v, best = _tree_scores(frames, **{k: d[k] for k in ("missing", "features", "model", "depth", "min_leaf")})
+             features=LEAK, depth=15, min_leaf=1, cutoff=50, slide="rmse_by_depth")
+    v, best = _tree_scores(frames, **{k: d[k] for k in ("missing", "features", "depth", "min_leaf")})
     parts, total = scoring.total(d, v, best)
     assert total <= 3, parts
 

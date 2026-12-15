@@ -7,7 +7,11 @@ from engine import data, shocks as SH, simulate
 COL = dict(accent="#B5562F", teal="#25707B", moss="#3F6F4B", ochre="#E0A231",
            danger="#B23A22", ink="#221B15", muted="#857259", grid="#E3D6C1", card="#FFFDF9")
 ROUND_NAMES = ["Brief", "Understand", "Prepare", "Features", "Model", "Evaluate", "Deploy", "What-if"]
-FIT_KEYS = ("missing", "features", "model", "depth", "min_leaf")
+FIT_KEYS = ("missing", "engineered", "features", "depth", "min_leaf")
+MAX_ATTEMPTS = 3
+# widget key -> decision it shows once the round is locked (restored when a student moves between rounds)
+WIDGETS = {"r0_name": "name", "r1_pick": "charts", "r2_choice": "missing", "r2_eng": "engineered",
+           "r3_feats": "features", "r4_depth": "depth", "r4_leaf": "min_leaf", "r5_cut": "cutoff", "r6_pick": "slide"}
 
 
 @st.cache_data
@@ -63,7 +67,7 @@ def _curve(key):
 
 
 def depth_curve(dec):
-    return _curve(_key({k: v for k, v in dec.items() if k in ("missing", "features", "min_leaf")}))
+    return _curve(_key({k: v for k, v in dec.items() if k in ("missing", "engineered", "features", "min_leaf")}))
 
 
 def plotly_layout(fig, height=340, **kw):
@@ -81,6 +85,7 @@ STYLE = """<style>
 
 
 def header(i, title, situation):
+    back_button()
     st.caption(f"ROUND {i} OF 6 · {ROUND_NAMES[i].upper()}" if 0 < i < 7 else
                ("BRIEFING" if i == 0 else "WHAT-IF"))
     st.header(title)
@@ -107,16 +112,46 @@ def show_code(code):
         st.code(code, language="python")
 
 
-def debrief(md):
+def debrief(md, part=""):
     st.subheader("Debrief")
-    with st.container(border=True, key=f"debrief_{st.session_state.round}"):
+    with st.container(border=True, key=f"debrief_{st.session_state.round}{part}"):
         st.markdown(md)
 
 
+def go(r):
+    """Move to round r. Widgets show the locked decisions again (Streamlit forgets a widget's value
+    once it leaves the screen)."""
+    s = st.session_state
+    for key, dec in WIDGETS.items():
+        if dec in s.decisions and s.decisions[dec] is not None:
+            v = s.decisions[dec]
+            s[key] = list(v) if isinstance(v, (list, tuple)) else v
+    s.round = r
+    s.max_round = max(s.get("max_round", 0), r)
+
+
 def next_button(label="Next round"):
-    if st.button(label, type="primary", key=f"next_{st.session_state.round}"):
-        st.session_state.round += 1
-        st.rerun()
+    st.button(label, type="primary", key=f"next_{st.session_state.round}", on_click=go,
+              args=(st.session_state.round + 1,))
+
+
+def back_button():
+    """Go back one stage to look again. Locked rounds stay locked: change them with a new attempt."""
+    r = st.session_state.round
+    if r == 0:
+        return
+    label = "Back to the brief" if r == 1 else f"Back to {ROUND_NAMES[r - 1]}"
+    st.button(label, icon=":material/arrow_back:", key=f"back_{r}", type="tertiary", on_click=go, args=(r - 1,))
+
+
+def locked_note(r):
+    """Shown when a student returns to a round they have already locked."""
+    s = st.session_state
+    if is_locked(r) and s.get("max_round", 0) > s.round:
+        left = MAX_ATTEMPTS - s.get("attempt", 1)
+        st.info("You locked this round. You can look but not change it now. "
+                + (f"To change it, finish Round 6 and start a new attempt ({left} left)." if left > 0
+                   else "You have used all your attempts."), icon=":material/lock:")
 
 
 def points(p):

@@ -16,26 +16,35 @@ Unless stated, the model is a decision tree regressor at the best validation dep
 | 4 | Leak: validation near-perfect, next year falls sharply | with leak val R2 0.9154 (RMSE 4.3999) vs 0.6462 without; next year R2 0.1757 vs 0.7584; next-year shortlist accuracy 57.0% vs 88.0% | yes |
 | 5 | Raw GHG intensity strong pooled, weak within sector | log GHG vs score: pooled r -0.5314 (R2 0.2823); within sector r -0.2359 (R2 0.0715); sector alone R2 0.3103 | yes |
 | 6 | Renewables > 60% under-predicted next year | 38 companies; mean error (actual - predicted) 5.53 vs -0.48 for the rest (gap 6.02); Rater A rewards their extra renewables by 2.94 points, the tree by 0.0 | yes |
-| 7 | Fill with 0 visibly worse than median + flag | tree val RMSE 10.0354 vs 9.0006; linear 9.1735 vs 7.5822 | yes |
+| 7 | Fill with 0 visibly worse than median + flag | tree val RMSE 10.0354 vs 9.0006 | yes |
+| 8 | Counting blank KPIs (Round 2 feature engineering) lowers validation RMSE | 8.8216 vs 9.0006 raw, each at its best depth | yes |
 
 ## Models compared (validation / next year)
 
 | Model | Val RMSE | Val R2 | Next RMSE | Next R2 | Next shortlist accuracy |
 | --- | --- | --- | --- | --- | --- |
-| Mean baseline | 15.1377 | -0.0008 | 18.4689 | -0.0333 | 57.0% |
-| Linear regression | 7.5822 | 0.7489 | 9.3624 | 0.7345 | 90.0% |
 | Decision tree, depth 6 | 9.0006 | 0.6462 | 8.9311 | 0.7584 | 88.0% |
-| Linear + leak | 3.7678 | 0.938 | 15.4722 | 0.2748 | 66.0% |
 | Tree depth 6 + leak | 4.3999 | 0.9154 | 16.4959 | 0.1757 | 57.0% |
+| Tree depth 15 | 10.4531 | 0.5228 | 10.5437 | 0.6632 | 85.5% |
 
 ## Missing-value options (validation RMSE)
 
-| Option | Tree | Linear | Training rows |
-| --- | --- | --- | --- |
-| Drop rows | 9.5492 | 9.0628 | 353 |
-| Fill 0 | 10.0354 | 9.1735 | 450 |
-| Median | 11.5647 | 9.1416 | 450 |
-| Median + flag | 9.0006 | 7.5822 | 450 |
+| Option | Tree | Training rows |
+| --- | --- | --- |
+| Drop rows | 9.5492 | 353 |
+| Fill 0 | 10.0354 | 450 |
+| Median | 11.5647 | 450 |
+| Median + flag | 9.0006 | 450 |
+
+## Feature engineering (Round 2; median + flag, each at its best depth)
+
+| Engineered | Best depth | Val RMSE | Val RMSE at depth 6 | Next RMSE |
+| --- | --- | --- | --- | --- |
+| none | 6 | 9.0006 | 9.0006 | 8.9311 |
+| blank_count | 5 | 8.8216 | 9.0186 | 7.0036 |
+| sector_relative | 5 | 9.2731 | 9.4765 | 7.7339 |
+| log_ghg | 6 | 9.0285 | 9.0285 | 8.9311 |
+| all_three | 5 | 9.0881 | 9.4813 | 8.8664 |
 
 ## Depth curve (decision tree, min leaf 1)
 

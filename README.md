@@ -17,20 +17,19 @@ Every number below is produced by `scripts/verify_numbers.py` and asserted in `t
 
 | Round | Decision | Lesson |
 | --- | --- | --- |
-| 1 Understand | Pick 3 of 8 charts | Raw GHG intensity explains 28% of the score across all companies but 7% within a sector: compare like with like |
-| 2 Prepare | Treat blank KPIs | Blanks are missing not at random; fill-with-0 RMSE 10.04 vs median + "was blank" flag 9.00 |
-| 3 Features | Choose columns | `ESG_Fund_Ownership_Pct` is leakage: validation R² 0.92, next year 0.18 |
-| 4 Model | Baseline / linear / tree (depth, min leaf) | Best depth 6 (validation R² 0.65); at depth 15 train R² 1.00, validation 0.52. Small leaves give falsely confident scores |
-| 5 Evaluate | Set the shortlist cut-off | RMSE is not the decision: errors near 60 change the fund |
+| 1 Understand | Ishikawa (fishbone) of E, S, G causes; pick 3 of 8 charts; then univariate, bivariate and correlation heatmap for any column | Raw GHG intensity explains 28% of the score across all companies but 7% within a sector: compare like with like |
+| 2 Prepare | Treat blank KPIs; engineer features | Blanks are missing not at random; fill-with-0 RMSE 10.04 vs median + "was blank" flag 9.00. Counting blank KPIs lowers best-depth validation RMSE to 8.82 (raw 9.00); sector-relative intensity does not help (9.27); a log builds the same tree |
+| 3 Features | Choose columns (with cited evidence and a correlation heatmap) | `ESG_Fund_Ownership_Pct` is leakage: validation R² 0.92, next year 0.18 |
+| 4 Model | Tune the decision tree (depth, min leaf) | Best depth 6 (validation R² 0.65); at depth 15 train R² 1.00, validation 0.52. Small leaves give falsely confident scores |
+| 5 Evaluate | Set the shortlist cut-off | RMSE is not the decision: errors near 60 change the fund. For each wrong decision: the rules the tree followed, the smallest KPI change and the tree settings that would flip it |
 | 6 Deploy | Score next year; pick a committee slide | Trees cannot extrapolate (renewables above 60% under-predicted by 5.5 points); Rater B correlates 0.54 with Rater A, so a model learns its rater, not the truth |
 | What-if | Move one company's KPIs | Its path through the tree and the cheapest change that crosses the cut-off |
 
 Two scores per student: **shortlist accuracy** on next year's filers and **decision quality** (2 points a round, 12 in all).
+Students get **three attempts**: after Round 6 they can reopen any round; each attempt is saved as a version with
+its decisions and scores, and the class leaderboard shows each student's best. A **Back** button on every round
+lets them revisit earlier stages (locked rounds are read-only until a new attempt).
 A personalised Colab notebook of the student's choices downloads at the end and reproduces the app's numbers.
-
-A finding worth discussing: linear regression beats the tree on validation (R² 0.75 vs
-0.65), but the tree wins on next year's filers (R² 0.76 vs
-0.73).
 
 ## PromptEd 2026 submission
 Professional Track entry. The submission documents are in [docs/submission/](docs/submission/):

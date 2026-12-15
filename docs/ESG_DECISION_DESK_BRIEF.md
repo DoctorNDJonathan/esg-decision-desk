@@ -122,7 +122,7 @@ In `next_year.csv` it is blank for every row (new filers are not yet in any inde
 | 1 Understand | Pick 3 of 8 charts | **Sector confound**: raw GHG intensity looks strongly predictive, but sector drives both emissions and score | Charts; debrief names the useful ones |
 | 2 Prepare | Missing values: drop rows / fill 0 / median / median + "was missing" flag | **Non-disclosure ≠ clean.** Filling intensity with 0 rewards silence; the flag captures it | Validation RMSE per option (from Round 4 model) |
 | 3 Features | Choose columns (all ticked by default, leak included) | **Leakage**: `ESG_Index_Member` | Locked; consequence revealed in Round 6 |
-| 4 Model | Mean baseline · linear regression · decision tree (depth slider 1–15, min leaf slider) | **Overfitting**: train R² → ~1.0 as depth grows while validation falls; small leaves give falsely confident predictions | Train vs validation RMSE/R² curve by depth; tree drawn as IF–THEN rules; leaf sizes |
+| 4 Model | Decision tree regressor only (depth slider 1–15, min leaf slider; baseline and linear options removed 15 Dec 2026) | **Overfitting**: train R² → ~1.0 as depth grows while validation falls; small leaves give falsely confident predictions | Train vs validation RMSE/R² curve by depth; tree drawn as IF–THEN rules; leaf sizes |
 | 5 Evaluate | Set the fund cut-off (default 60) and accept or reject the model | **RMSE vs the decision**: errors near the cut-off are what change the shortlist | RMSE, MAE, R²; wrongly included / wrongly excluded counts; error by sector |
 | 6 Deploy | Score next year's filers; pick a slide for the investment committee | **(a) Extrapolation**: companies with renewables above 60% get flat predictions. **(b) Rater divergence**: re-score with Rater B and the shortlist changes | Next-year metrics; leakage reveal if used; overlap of A vs B shortlists; scorecard; notebook download |
 | What-if | Move one company's KPI sliders | **Counterfactual advice**: the cheapest change that crosses the cut-off | Live path through the tree + predicted score |
@@ -142,7 +142,7 @@ esg-decision-desk/
 ├── engine/
 │   ├── raters.py           # Rater A and Rater B scoring methods
 │   ├── data.py             # load, validation split, feature selection
-│   ├── models.py           # baseline / linear / tree pipelines (imputer options)
+│   ├── models.py           # decision tree pipeline (imputer + feature-engineering options)
 │   ├── simulate.py         # run(decisions) -> Result (val, next, train metrics)
 │   ├── rules.py            # tree -> readable IF–THEN rules; path for one company
 │   ├── scoring.py          # 12-point rubric + shortlist accuracy

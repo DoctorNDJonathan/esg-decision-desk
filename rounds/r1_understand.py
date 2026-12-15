@@ -1,17 +1,38 @@
 import numpy as np
+import pandas as pd
 import streamlit as st
 
 import config as C
-from content import code_snippets as S, debriefs as D
-from engine import scoring
+from content import code_snippets as S, data_dictionary as DD, debriefs as D
+from engine import raters as R, scoring
 from rounds import charts, common as U
+
+
+@st.cache_resource
+def _fishbone():
+    w = R.A_WEIGHTS
+    note = ("Rater A's pillar weights by sector (E · S · G): heavy industry "
+            + " · ".join(f"{x:.0%}" for x in w["heavy"]) + "; banks and IT "
+            + " · ".join(f"{x:.0%}" for x in w["light"]) + "; other sectors "
+            + " · ".join(f"{x:.0%}" for x in w["other"]) + ". Context columns (not causes): "
+            + ", ".join(DD.CONTEXT) + ".")
+    return charts.fishbone(DD.BONES, note)
 
 
 def render(s):
     U.header(1, "Understand the data",
-             "You have time for **three charts** before the morning meeting. Which three would you look at?")
+             "Start with the problem, then the data. The fishbone below sorts every BRSR Core column into the "
+             "**E, S and G causes** of the **effect** you will predict: Rater A's ESG score. Then you have time "
+             "for **three charts** before the morning meeting. Which three would you look at?")
     this, _ = U.load()
+    st.subheader("Cause and effect: an Ishikawa (fishbone) diagram")
+    st.pyplot(_fishbone(), width="stretch")
+    st.caption("Each bone is a group of causes under one pillar; the arrow points to the effect. "
+               "Use it to ask *which causes could move the score, and for which sectors?* "
+               "*References:* Ishikawa (1986), *Guide to Quality Control*, 2nd ed., Asian Productivity "
+               "Organization; [ASQ: Fishbone diagram](https://asq.org/quality-resources/fishbone).")
     locked = U.is_locked("r1")
+    U.locked_note("r1")
     pick = st.multiselect("Pick exactly three charts", list(scoring.CHARTS),
                           format_func=lambda k: scoring.CHARTS[k][0], max_selections=3,
                           key="r1_pick", disabled=locked)
@@ -33,4 +54,50 @@ def render(s):
         for k in scoring.CHARTS:
             if k not in chosen:
                 st.plotly_chart(charts.r1(k, this), width="stretch", key=f"r1_skip_{k}")
+    explore(this)
     U.next_button()
+
+
+def explore(this):
+    """Exploratory data analysis on any column: univariate, bivariate and a correlation heatmap."""
+    st.subheader("Explore every feature")
+    st.markdown("Now look at any column yourself (Tukey, 1977): its own spread (**univariate**), how it moves "
+                "with the score (**bivariate**), and how all columns move together (**correlation heatmap**).")
+    feats = U.all_features()
+    t1, t2, t3 = st.tabs(["Univariate", "Bivariate", "Correlation heatmap"])
+    with t1:
+        col = st.selectbox("Column", feats, index=feats.index("Renewable_Energy_Pct"), key="eda_uni")
+        st.plotly_chart(charts.univariate(this, col), width="stretch", key="eda_uni_chart")
+        x = this[col]
+        if pd.api.types.is_numeric_dtype(x):
+            stats = {"Companies": len(x), "Left blank": f"{x.isna().mean():.1%}", "Mean": f"{x.mean():,.2f}",
+                     "Median": f"{x.median():,.2f}", "SD": f"{x.std():,.2f}", "Skew": f"{x.skew():.2f}"}
+            st.dataframe(pd.DataFrame([stats]), hide_index=True, width="stretch")
+            if abs(x.skew()) > 2:
+                st.caption("Strongly skewed: a few companies have very large values. A tree only uses the order "
+                           "of values, so it is not thrown by this; a log scale helps your eyes, not the tree.")
+    with t2:
+        c1, c2, c3 = st.columns([3, 1, 1])
+        col = c1.selectbox("Column", feats, index=feats.index("GHG_Intensity"), key="eda_bi")
+        num = pd.api.types.is_numeric_dtype(this[col])
+        by = c2.toggle("Colour by sector", True, key="eda_bi_sector", disabled=not num)
+        logx = c3.toggle("Log scale", col.endswith(("Intensity", "tCO2e", "_GJ", "_KL", "_MT")), key="eda_bi_log",
+                         disabled=not num)
+        st.plotly_chart(charts.bivariate(this, col, by, logx and num and (this[col] > 0).all()), width="stretch",
+                        key="eda_bi_chart")
+        if num:
+            rho = this[[col, C.TARGET]].corr(method="spearman").iloc[0, 1]
+            within = np.average([g[[col, C.TARGET]].corr(method="spearman").iloc[0, 1] for _, g in
+                                 this.groupby("Sector")], weights=this.groupby("Sector").size())
+            st.markdown(f"Spearman rank correlation with the score: **{rho:+.2f}** across all companies, "
+                        f"**{within:+.2f}** on average within a sector. A big gap means sector is doing the work.")
+    with t3:
+        m = charts.corr_matrix(this, feats)
+        st.plotly_chart(charts.corr_heatmap(m, "Spearman correlation: every numeric column and the score"),
+                        width="stretch", key="eda_heat")
+        st.caption("Columns are ordered by how strongly they move with the score (first row). Teal = move "
+                   "together, orange = move in opposite directions, grey = unrelated. Rank (Spearman) "
+                   "correlation is used because many KPIs are skewed. Correlation is not causation, and a "
+                   "column that tracks the score *too* closely deserves a question about when it was measured. "
+                   "*References:* Friendly (2002), *The American Statistician* 56(4), 316–324; "
+                   "Tukey (1977), *Exploratory Data Analysis*, Addison-Wesley.")
