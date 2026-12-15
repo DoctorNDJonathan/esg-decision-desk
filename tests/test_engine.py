@@ -157,6 +157,19 @@ def test_depth3_rules_are_readable(frames):
     assert sum(x["companies"] for x in rules.rules(r.model)) == len(r.train)
 
 
+def test_tree_figure_draws_the_fitted_tree(frames):
+    r = run(frames, depth=BEST, features=CLEAN)
+    root = rules.rules(r.model, max_depth=1)[0]["conditions"][0].split(" <= ")[0]
+    sizes = []
+    for levels in (1, 3, 4):
+        text = [t.get_text() for t in rules.tree_figure(r.model, levels).axes[0].texts]
+        assert text[0].startswith(root) and f"samples = {len(r.train)}" in text[0]
+        boxes = sum("samples =" in t for t in text)
+        assert boxes <= 2 ** (levels + 1) - 1               # boxes stop at the cap; "(...)" below
+        sizes.append(boxes)
+    assert sizes == sorted(sizes) and sizes[0] < sizes[-1]
+
+
 def test_path_reproduces_every_prediction(frames):
     r = run(frames, depth=BEST, features=CLEAN)
     X = r.nxt[r.features]

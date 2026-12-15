@@ -2,6 +2,9 @@
 (Rudin, 2019, Nature Machine Intelligence 1, 206-215), and trace one company's path."""
 import numpy as np
 import pandas as pd
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.figure import Figure
+from sklearn.tree import plot_tree
 
 
 def _parts(pipe):
@@ -115,3 +118,19 @@ def counterfactuals(pipe, company, cutoff, scales, medians, allowed=None, top=3)
     for c in sorted(out, key=lambda c: c["cost_sd"]):
         best.setdefault(c["kpi"], c)
     return {"score": base, "changes": sorted(best.values(), key=lambda c: c["cost_sd"])[:top]}
+
+
+def tree_figure(pipe, max_depth=3):
+    """Draw the fitted tree with scikit-learn's plot_tree, showing at most `max_depth` levels
+    (deeper branches appear as "(...)"). Each box shows the split, the training companies in it
+    and their average score. Uses a matplotlib Figure, not pyplot, so it is safe in Streamlit."""
+    prep, tree, names = _parts(pipe)
+    shown = min(max_depth, tree.get_depth())
+    leaves = 2 ** max(shown, 1)
+    fig = Figure(figsize=(max(8, (2.3 if shown <= 3 else 2.4) * leaves), 1.9 * (shown + 1) + 0.6), layout="constrained")
+    FigureCanvasAgg(fig)                         # plot_tree needs a renderer to size its boxes
+    ax = fig.subplots()
+    plot_tree(tree, max_depth=shown, feature_names=[n.removeprefix("missingindicator_") + "_left_blank"
+                                                    if n.startswith("missingindicator_") else n for n in names],
+              filled=True, rounded=True, impurity=False, precision=2, fontsize=10 if shown <= 3 else 8, ax=ax)
+    return fig
