@@ -50,6 +50,18 @@ def render(s):
     c2.plotly_chart(charts.overfit_bars(curve), width="stretch")
     small = 0
     if d["model"] == "tree":
+        st.subheader("Your tree as a picture")
+        top = min(4, mine.model.named_steps["model"].get_depth())
+        show = st.slider("Levels of questions to draw", 1, top, min(3, top), key="r4_tree_levels",
+                         help="Deeper levels get too small to read on screen, so the picture stops at 4. "
+                              "Grey '(...)' boxes mean the tree keeps asking questions below. Use the "
+                              "full-screen button on the picture to zoom.") if top > 1 else 1
+        fig = rules.tree_figure(mine.model, show)
+        st.pyplot(fig, width="stretch")
+        st.caption("Read from the top. Each box asks one question: go **left if true**, right if false. "
+                   "**samples** = training companies that reach the box; **value** = their average Rater A "
+                   "score, which is the prediction if the tree stopped there (darker = higher). "
+                   "For *_left_blank* and *Sector_...* questions, <= 0.5 means 'no'.")
         st.subheader("Your tree as rules (first three levels)")
         st.code(rules.rules_text(mine.model, max_depth=3), language="text", wrap_lines=True)
         sizes = rules.leaf_sizes(mine.model)
