@@ -170,6 +170,16 @@ def test_tree_figure_draws_the_fitted_tree(frames):
     assert sizes == sorted(sizes) and sizes[0] < sizes[-1]
 
 
+def test_split_points_are_where_the_prediction_steps(frames):
+    r = run(frames, depth=BEST, features=CLEAN)
+    root = r.model.named_steps["model"].tree_
+    names = list(r.model.named_steps["prep"].get_feature_names_out())
+    col = names[root.feature[0]]
+    pts = rules.split_points(r.model, col)
+    assert root.threshold[0] in pts and pts == sorted(pts)
+    assert rules.split_points(r.model, "not_a_column") == []
+
+
 def test_path_reproduces_every_prediction(frames):
     r = run(frames, depth=BEST, features=CLEAN)
     X = r.nxt[r.features]

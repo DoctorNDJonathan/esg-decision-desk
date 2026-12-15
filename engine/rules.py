@@ -134,3 +134,14 @@ def tree_figure(pipe, max_depth=3):
                                                     if n.startswith("missingindicator_") else n for n in names],
               filled=True, rounded=True, impurity=False, precision=2, fontsize=10 if shown <= 3 else 8, ax=ax)
     return fig
+
+
+def split_points(pipe, col):
+    """Sorted thresholds where the tree splits on KPI `col` (raw units). A tree's prediction is
+    constant between these, so a what-if score only moves when a value crosses one of them."""
+    _, tree, names = _parts(pipe)
+    if col not in names:
+        return []
+    t = tree.tree_
+    inner = t.children_left != -1
+    return sorted(float(x) for x in np.unique(t.threshold[inner & (t.feature == names.index(col))]))

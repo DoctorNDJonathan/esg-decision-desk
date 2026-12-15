@@ -38,13 +38,31 @@ def metric(at, label):
     return next(m.value for m in at.metric if m.label == label)
 
 
+def check_whatif_moves(at):
+    """Two scores; the what-if one changes when a KPI the tree uses crosses a split."""
+    asis, whatif = metric(at, "Predicted score (as-is)"), metric(at, "Predicted score (what-if)")
+    assert asis == whatif                                    # nothing moved yet
+    cid = at.selectbox(key="wi_company").value
+    moved = False
+    for sl in [x for x in at.slider if x.key.startswith(f"wi_{cid}_") and "not used" not in x.label]:
+        for v in (sl.min, sl.max):
+            sl.set_value(v).run()
+            if metric(at, "Predicted score (what-if)") != whatif:
+                moved = True
+                break
+        if moved:
+            break
+    assert moved, "moving a KPI the tree uses should change the what-if score"
+    assert metric(at, "Predicted score (as-is)") == asis
+
+
 def test_careful_analyst_path():
     at = walk(["score_hist", "score_by_sector", "missing_vs_score"], "median_flag", CLEAN, "tree", BEST, 62,
               "shortlist_errors")
     assert metric(at, "Decision quality") == "12 / 12"
     at.button(key="to_whatif").click().run()
     assert not at.exception, at.exception
-    assert any(m.label == "Predicted score" for m in at.metric)
+    check_whatif_moves(at)
 
 
 def test_careless_path():
@@ -53,6 +71,8 @@ def test_careless_path():
     total = int(metric(at, "Decision quality").split(" / ")[0])
     assert total <= 3
     assert any("Leakage" in e.value for e in at.error)
+    at.button(key="to_whatif").click().run()                 # leak-driven tree: its main KPI gets a slider too
+    check_whatif_moves(at)
 
 
 def test_linear_path_runs():
