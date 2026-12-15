@@ -13,7 +13,7 @@ st.markdown(U.STYLE, unsafe_allow_html=True)
 
 s = st.session_state
 if "round" not in s:
-    s.round, s.decisions, s.locked = 0, {}, {}
+    s.round, s.max_round, s.decisions, s.locked, s.attempt, s.versions = 0, 0, {}, {}, 1, []
     s.role, s.class_code, s.student, s.shocks, s.shock_ids, s.ack = None, None, None, [], [], set()
 
 
@@ -48,7 +48,7 @@ if s.role == "student":
     else:
         live = CR.shocks(s.class_code)
         s.shock_ids, s.shocks = [x["id"] for x in live], CR.strip(live)
-        CR.report(s.class_code, s.student, round=min(s.round, 6))
+        CR.report(s.class_code, s.student, round=min(s.get("max_round", s.round), 6))
         for x in live:
             if x["id"] not in s.ack:
                 title, text = SH.describe(x)
@@ -67,9 +67,11 @@ with st.sidebar:
         st.caption(f"{s.student} · class `{s.class_code}`")
     else:
         st.caption("Practising alone")
-    st.progress(min(s.round, 6) / 6)
+    st.progress(sum(bool(s.locked.get(f"r{i}")) for i in range(1, 7)) / 6)
+    st.caption(f"Attempt {s.get('attempt', 1)} of {U.MAX_ATTEMPTS}")
     for i, name in enumerate(U.ROUND_NAMES):
-        mark = "✓" if i < s.round else ("▶" if i == s.round else "·")
+        done = s.locked.get(f"r{i}") or (i == 0 and s.get("max_round", 0) > 0)
+        mark = "▶" if i == s.round else ("✓" if done else "·")
         st.markdown(f"{mark} {i}. {name}" if 0 < i < 7 else f"{mark} {name}")
     if s.role == "student":
         if s.shocks:

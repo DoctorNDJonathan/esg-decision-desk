@@ -16,9 +16,6 @@ def render(s):
     U.header(7, "What would it take?",
              "A company asks the fund: *what would we need to change to make your shortlist?* "
              "Pick a next-year filer and move its KPIs.")
-    if d.get("model") != "tree":
-        st.info("The what-if screen needs a decision tree. Start again and choose a tree in Round 4.")
-        return
     r = U.run(d)
     nxt = r.nxt
     cid = st.selectbox("Company", nxt[C.ID_COL], key="wi_company")
@@ -27,10 +24,12 @@ def render(s):
                f"actual Rater A score: {nxt.loc[nxt[C.ID_COL] == cid, C.TARGET].iloc[0]:.1f}")
     base = rules.path(r.model, row.copy())
     num = [c for c in r.features if pd.api.types.is_numeric_dtype(r.train[c])]
-    used = [c for c in num if rules.split_points(r.model, c)]               # every KPI your tree splits on
-    splits = {c: rules.split_points(r.model, c) for c in dict.fromkeys(used + [c for c in SLIDERS if c in num])}
+    sector = nxt.loc[nxt[C.ID_COL] == cid, "Sector"].iloc[0]
+    used = [c for c in num if rules.split_points(r.model, c, sector)]       # every KPI your tree splits on
+    splits = {c: rules.split_points(r.model, c, sector) for c in dict.fromkeys(used + [c for c in SLIDERS if c in num])}
     blank_gate = {c for c in splits if pd.isna(row[c].iloc[0])
-                  and rules.split_points(r.model, f"missingindicator_{c}")}   # disclosing it can move the score
+                  and (rules.split_points(r.model, f"missingindicator_{c}")
+                       or (c in ("Water_Intensity", "LTIFR") and rules.split_points(r.model, "KPIs_Left_Blank")))}   # disclosing it can move the score
     use = sorted(splits, key=lambda c: not (splits[c] or c in blank_gate))          # KPIs your tree uses come first
     st.caption("A tree gives the same score to every company in a leaf, so the what-if score moves in steps: "
                "only when a slider crosses one of the tree's split points (shown under each slider). "
@@ -78,6 +77,3 @@ def render(s):
     else:
         st.info("No single change crosses the cut-off. The company needs several changes at once.")
     U.debrief(D.WHATIF)
-    if st.button("Back to my scorecard", key="wi_back"):
-        s.round = 6
-        st.rerun()

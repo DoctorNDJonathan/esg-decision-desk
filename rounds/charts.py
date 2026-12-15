@@ -151,3 +151,101 @@ def overfit_bars(curve):
     fig.update_xaxes(title="Tree depth", dtick=1)
     fig.update_yaxes(title="R² (1 = perfect)")
     return plotly_layout(fig, title="R² by depth", height=320, legend=dict(orientation="h", y=-0.25))
+
+
+# ---------------------------------------------------------------- Round 1: Ishikawa and EDA
+PILLAR_COL = {"E": COL["moss"], "S": COL["teal"], "G": COL["accent"]}
+PILLAR_NAME = {"E": "Environment", "S": "Social", "G": "Governance"}
+
+
+def fishbone(bones, weights_note=""):
+    """Ishikawa (cause-and-effect) diagram: causes grouped on bones, the effect at the head.
+    Matplotlib Figure (not pyplot), so it is safe in Streamlit."""
+    from matplotlib.figure import Figure
+    fig = Figure(figsize=(15, 8.2), layout="constrained")
+    ax = fig.subplots()
+    ax.set_xlim(-0.3, 15.2)
+    ax.set_ylim(-5.4, 5.4)
+    ax.axis("off")
+    ax.annotate("", xy=(12.35, 0), xytext=(0, 0),
+                arrowprops=dict(arrowstyle="-|>", lw=3, color=COL["ink"], mutation_scale=25))
+    ax.text(13.7, 0, "EFFECT\nRater A\nESG score\n(0–100)", ha="center", va="center", fontsize=13, weight="bold",
+            color=COL["ink"], bbox=dict(boxstyle="round,pad=0.6", fc="#F5EBDD", ec=COL["ink"], lw=1.5))
+    xs = [1.2, 5.0, 8.8]
+    for i, (pillar, label, cols) in enumerate(bones):
+        top = i < 3
+        sign = 1 if top else -1
+        x0, y0, x1 = xs[i % 3], 4.3 * sign, xs[i % 3] + 2.6
+        c = PILLAR_COL[pillar]
+        ax.plot([x0, x1], [y0, 0], color=c, lw=2.5)
+        ax.text(x0, y0 + 0.45 * sign, f"{pillar} · {label}", ha="center", va="center", fontsize=11, weight="bold",
+                color="white", bbox=dict(boxstyle="round,pad=0.35", fc=c, ec=c))
+        n = len(cols)
+        for j, col in enumerate(cols):
+            f = (j + 0.6) / (n + 0.2)
+            y = y0 * (1 - f)
+            x = x0 + (x1 - x0) * f
+            ax.plot([x - 0.25, x], [y, y], color=c, lw=1)
+            ax.text(x - 0.3, y, col.replace("_", " "), ha="right", va="center", fontsize=8.5, color=COL["ink"])
+    ax.text(0, -5.25, weights_note, fontsize=9, color=COL["muted"], va="bottom")
+    return fig
+
+
+def univariate(df, col):
+    if pd.api.types.is_numeric_dtype(df[col]):
+        fig = px.histogram(df, x=col, nbins=30, marginal="box", color_discrete_sequence=[COL["teal"]],
+                           title=f"Univariate: spread of {col}", labels={col: col.replace("_", " ")})
+        fig.update_yaxes(title="Companies", row=1, col=1)
+    else:
+        g = df[col].fillna("(blank)").value_counts().reset_index()
+        fig = px.bar(g, x=col, y="count", text_auto=True, color_discrete_sequence=[COL["teal"]],
+                     title=f"Univariate: companies by {col}", labels={col: "", "count": "Companies"})
+    return plotly_layout(fig, height=360)
+
+
+def bivariate(df, col, by_sector=True, log_x=False):
+    if pd.api.types.is_numeric_dtype(df[col]):
+        fig = px.scatter(df, x=col, y=C.TARGET, color="Sector" if by_sector else None, log_x=log_x,
+                         color_discrete_sequence=None if by_sector else [COL["teal"]],
+                         hover_data=[C.ID_COL], title=f"Bivariate: {col} vs Rater A score",
+                         labels={col: col.replace("_", " "), C.TARGET: SCORE})
+    else:
+        order = df.groupby(col)[C.TARGET].median().sort_values().index
+        fig = px.box(df, x=C.TARGET, y=col, color_discrete_sequence=[COL["teal"]],
+                     category_orders={col: list(order)}, title=f"Bivariate: Rater A score by {col}",
+                     labels={C.TARGET: SCORE, col: ""})
+    fig.add_hline(y=C.CUTOFF, line_dash="dot", line_color=COL["accent"]) if pd.api.types.is_numeric_dtype(df[col]) \
+        else fig.add_vline(x=C.CUTOFF, line_dash="dot", line_color=COL["accent"])
+    return plotly_layout(fig, height=400, legend=dict(orientation="h", y=-0.3))
+
+
+def corr_matrix(df, cols):
+    """Spearman (rank) correlations of the numeric columns and the score, ordered by strength
+    with the score. Rank correlation suits skewed KPIs such as intensities."""
+    num = [c for c in cols if pd.api.types.is_numeric_dtype(df[c])]
+    m = df[num + [C.TARGET]].corr(method="spearman")
+    order = [C.TARGET] + list(m[C.TARGET].drop(C.TARGET).abs().sort_values(ascending=False).index)
+    return m.loc[order, order]
+
+
+def corr_heatmap(m, title, height=None):
+    n = len(m)
+    fig = go.Figure(go.Heatmap(
+        z=m.values, x=list(m.columns), y=list(m.index), zmin=-1, zmax=1,
+        colorscale=[[0, COL["accent"]], [0.5, "#EFEAE3"], [1, COL["teal"]]],
+        colorbar=dict(title="ρ"), hovertemplate="%{y} × %{x}<br>Spearman ρ = %{z:.2f}<extra></extra>",
+        text=m.values, texttemplate="%{text:.1f}" if n <= 20 else None, textfont=dict(size=9)))
+    fig.update_yaxes(autorange="reversed", tickfont=dict(size=9))
+    fig.update_xaxes(tickangle=-60, tickfont=dict(size=9))
+    return plotly_layout(fig, height=height or max(420, 20 * n + 160), title=title)
+
+
+def redundant_pairs(m, threshold=0.7):
+    out = []
+    cols = [c for c in m.columns if c != C.TARGET]
+    for i, a in enumerate(cols):
+        for b in cols[i + 1:]:
+            if abs(m.loc[a, b]) >= threshold:
+                out.append({"Column A": a, "Column B": b, "Spearman ρ": round(float(m.loc[a, b]), 2)})
+    return pd.DataFrame(out, columns=["Column A", "Column B", "Spearman ρ"]).sort_values(
+        "Spearman ρ", key=abs, ascending=False)

@@ -45,21 +45,15 @@ def r3_features(features):
     return 2 if "Sector" in features else 1          # sector is needed to compare like with like
 
 
-def r4_model(kind, val_rmse=None, best_tree_rmse=None):
-    """Baseline 0. Linear regression 2 (it wins on validation here). A tree earns 2 when its
-    validation RMSE is within 5% of the best depth's, otherwise 1 (too shallow or too deep)."""
-    if kind == "baseline":
-        return 0
-    if kind == "linear":
-        return 2
+def r4_model(val_rmse, best_tree_rmse):
+    """The model is always a decision tree regressor. It earns 2 when its validation RMSE is within
+    5% of the best depth's, otherwise 1 (too shallow or too deep)."""
     return 2 if val_rmse <= 1.05 * best_tree_rmse else 1
 
 
-def r5_cutoff(cutoff, model_kind, mandate=C.CUTOFF):
+def r5_cutoff(cutoff, mandate=C.CUTOFF):
     """The mandate's cut-off is 60 (an instructor shock can move it). A small buffer, up to 5 points
-    above the mandate, guards against wrong inclusions. The mean baseline scores everyone alike: no points."""
-    if model_kind == "baseline":
-        return 0
+    above the mandate, guards against wrong inclusions."""
     return 2 if mandate <= cutoff <= mandate + 5 else (1 if mandate - 5 <= cutoff <= mandate + 10 else 0)
 
 
@@ -71,8 +65,8 @@ def total(d, val_rmse=None, best_tree_rmse=None):
     parts = {"Understand": r1_charts(d["charts"]),
              "Prepare": r2_missing(d["missing"]),
              "Features": r3_features(d["features"]),
-             "Model": r4_model(d["model"], val_rmse, best_tree_rmse),
-             "Evaluate": r5_cutoff(d["cutoff"], d["model"], d.get("mandate", C.CUTOFF)),
+             "Model": r4_model(val_rmse, best_tree_rmse),
+             "Evaluate": r5_cutoff(d["cutoff"], d.get("mandate", C.CUTOFF)),
              "Deploy": r6_slide(d["slide"])}
     return parts, sum(parts.values())
 

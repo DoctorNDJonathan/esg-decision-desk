@@ -135,66 +135,6 @@
     }
   ],
   "best_depth": 6,
-  "mean_baseline": {
-    "rows_used": 450,
-    "train": {
-      "rmse": 14.9567,
-      "mae": 12.7017,
-      "r2": 0.0,
-      "shortlist_accuracy": 0.6311,
-      "shortlisted": 0,
-      "wrongly_included": 0,
-      "wrongly_excluded": 166
-    },
-    "validation": {
-      "rmse": 15.1377,
-      "mae": 12.7352,
-      "r2": -0.0008,
-      "shortlist_accuracy": 0.64,
-      "shortlisted": 0,
-      "wrongly_included": 0,
-      "wrongly_excluded": 54
-    },
-    "next_year": {
-      "rmse": 18.4689,
-      "mae": 15.4808,
-      "r2": -0.0333,
-      "shortlist_accuracy": 0.57,
-      "shortlisted": 0,
-      "wrongly_included": 0,
-      "wrongly_excluded": 86
-    }
-  },
-  "linear_clean": {
-    "rows_used": 450,
-    "train": {
-      "rmse": 6.34,
-      "mae": 4.9495,
-      "r2": 0.8203,
-      "shortlist_accuracy": 0.8911,
-      "shortlisted": 177,
-      "wrongly_included": 30,
-      "wrongly_excluded": 19
-    },
-    "validation": {
-      "rmse": 7.5822,
-      "mae": 6.1334,
-      "r2": 0.7489,
-      "shortlist_accuracy": 0.84,
-      "shortlisted": 54,
-      "wrongly_included": 12,
-      "wrongly_excluded": 12
-    },
-    "next_year": {
-      "rmse": 9.3624,
-      "mae": 7.182,
-      "r2": 0.7345,
-      "shortlist_accuracy": 0.9,
-      "shortlisted": 96,
-      "wrongly_included": 15,
-      "wrongly_excluded": 5
-    }
-  },
   "tree_clean_best": {
     "rows_used": 450,
     "train": {
@@ -253,36 +193,6 @@
       "shortlisted": 0,
       "wrongly_included": 0,
       "wrongly_excluded": 86
-    }
-  },
-  "linear_leak": {
-    "rows_used": 450,
-    "train": {
-      "rmse": 3.2476,
-      "mae": 2.6486,
-      "r2": 0.9529,
-      "shortlist_accuracy": 0.9578,
-      "shortlisted": 169,
-      "wrongly_included": 11,
-      "wrongly_excluded": 8
-    },
-    "validation": {
-      "rmse": 3.7678,
-      "mae": 2.9876,
-      "r2": 0.938,
-      "shortlist_accuracy": 0.9267,
-      "shortlisted": 59,
-      "wrongly_included": 8,
-      "wrongly_excluded": 3
-    },
-    "next_year": {
-      "rmse": 15.4722,
-      "mae": 12.3417,
-      "r2": 0.2748,
-      "shortlist_accuracy": 0.66,
-      "shortlisted": 18,
-      "wrongly_included": 0,
-      "wrongly_excluded": 68
     }
   },
   "tree_depth15": {
@@ -361,46 +271,36 @@
       "next_year_rmse": 8.9311
     }
   },
-  "missing_options_linear": {
-    "drop": {
-      "rows_used": 353,
-      "rmse": 9.0628,
-      "mae": 6.9407,
-      "r2": 0.6413,
-      "shortlist_accuracy": 0.8333,
-      "shortlisted": 57,
-      "wrongly_included": 14,
-      "wrongly_excluded": 11
+  "feature_engineering": {
+    "none": {
+      "best_depth": 6,
+      "val_rmse": 9.0006,
+      "val_rmse_depth6": 9.0006,
+      "next_year_rmse": 8.9311
     },
-    "zero": {
-      "rows_used": 450,
-      "rmse": 9.1735,
-      "mae": 6.8663,
-      "r2": 0.6325,
-      "shortlist_accuracy": 0.8267,
-      "shortlisted": 50,
-      "wrongly_included": 11,
-      "wrongly_excluded": 15
+    "blank_count": {
+      "best_depth": 5,
+      "val_rmse": 8.8216,
+      "val_rmse_depth6": 9.0186,
+      "next_year_rmse": 7.0036
     },
-    "median": {
-      "rows_used": 450,
-      "rmse": 9.1416,
-      "mae": 6.9427,
-      "r2": 0.635,
-      "shortlist_accuracy": 0.8267,
-      "shortlisted": 50,
-      "wrongly_included": 11,
-      "wrongly_excluded": 15
+    "sector_relative": {
+      "best_depth": 5,
+      "val_rmse": 9.2731,
+      "val_rmse_depth6": 9.4765,
+      "next_year_rmse": 7.7339
     },
-    "median_flag": {
-      "rows_used": 450,
-      "rmse": 7.5822,
-      "mae": 6.1334,
-      "r2": 0.7489,
-      "shortlist_accuracy": 0.84,
-      "shortlisted": 54,
-      "wrongly_included": 12,
-      "wrongly_excluded": 12
+    "log_ghg": {
+      "best_depth": 6,
+      "val_rmse": 9.0285,
+      "val_rmse_depth6": 9.0285,
+      "next_year_rmse": 8.9311
+    },
+    "all_three": {
+      "best_depth": 5,
+      "val_rmse": 9.0881,
+      "val_rmse_depth6": 9.4813,
+      "next_year_rmse": 8.8664
     }
   },
   "sector_confound": {
@@ -433,6 +333,7 @@
     "4": true,
     "5": true,
     "6": true,
-    "7": true
+    "7": true,
+    "8": true
   }
 }

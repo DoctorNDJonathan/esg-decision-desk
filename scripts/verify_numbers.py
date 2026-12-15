@@ -50,19 +50,23 @@ def main():
     out["depth_curve"] = curve.to_dict("records")
     BEST = int(curve.loc[curve["val_rmse"].idxmin(), "depth"])
     out["best_depth"] = BEST
-    _, out["mean_baseline"] = fit_eval(this, nxt, model="baseline")
-    _, out["linear_clean"] = fit_eval(this, nxt, model="linear")
     m_clean, out["tree_clean_best"] = fit_eval(this, nxt, depth=BEST)
     _, out["tree_leak_best"] = fit_eval(this, nxt, leak=True, depth=BEST)
-    _, out["linear_leak"] = fit_eval(this, nxt, leak=True, model="linear")
     _, out["tree_depth15"] = fit_eval(this, nxt, depth=15)
-    out["missing_options"], out["missing_options_linear"] = {}, {}
+    out["missing_options"] = {}
     for opt in ["drop", "zero", "median", "median_flag"]:
         _, r = fit_eval(this, nxt, missing=opt, depth=BEST)
         out["missing_options"][opt] = {"rows_used": r["rows_used"], **r["validation"],
                                        "next_year_rmse": r["next_year"]["rmse"]}
-        _, r = fit_eval(this, nxt, missing=opt, model="linear")
-        out["missing_options_linear"][opt] = {"rows_used": r["rows_used"], **r["validation"]}
+    out["feature_engineering"] = {}             # Round 2 table: each option at its own best depth
+    for key, eng in [("none", []), ("blank_count", ["blank_count"]), ("sector_relative", ["sector_relative"]),
+                     ("log_ghg", ["log_ghg"]), ("all_three", ["blank_count", "sector_relative", "log_ghg"])]:
+        c = simulate.depth_curve({"features": data.clean_features(), "engineered": eng}, this=this, nxt=nxt)
+        b = c.loc[c["val_rmse"].idxmin()]
+        _, r = fit_eval(this, nxt, depth=int(b["depth"]), engineered=eng)
+        out["feature_engineering"][key] = {"best_depth": int(b["depth"]), "val_rmse": round(float(b["val_rmse"]), 4),
+                                           "val_rmse_depth6": round(float(c.loc[c["depth"] == 6, "val_rmse"].iloc[0]), 4),
+                                           "next_year_rmse": r["next_year"]["rmse"]}
     lg = np.log(this["GHG_Intensity"])
     within = [np.corrcoef(lg[s.index], a[s.index])[0, 1] for _, s in this.groupby("Sector")]
     sizes = this.groupby("Sector").size().to_numpy()
@@ -97,7 +101,7 @@ def main():
 def markdown(o):
     ra, rr, sc, ex = o["rater_a"], o["raters"], o["sector_confound"], o["extrapolation"]
     tc, tl = o["tree_clean_best"], o["tree_leak_best"]
-    mo, ml = o["missing_options"], o["missing_options_linear"]
+    mo, fe = o["missing_options"], o["feature_engineering"]
     c15 = o["depth_curve"][-1]
     bd = o["best_depth"]
     best = o["depth_curve"][bd - 1]
@@ -107,7 +111,8 @@ def markdown(o):
           4: tl["validation"]["r2"] >= 0.9 and tc["next_year"]["r2"] - tl["next_year"]["r2"] >= 0.3,
           5: sc["pooled_r2"] >= 2 * sc["within_sector_r2_weighted"],
           6: ex["gap"] > 0 and ex["tree_response_above_60_mean"] == 0,
-          7: mo["zero"]["rmse"] - mo["median_flag"]["rmse"] >= 0.5}
+          7: mo["zero"]["rmse"] - mo["median_flag"]["rmse"] >= 0.5,
+          8: fe["blank_count"]["val_rmse"] < fe["none"]["val_rmse"]}
     o["checks_pass"] = {str(k): bool(x) for k, x in ok.items()}
     yn = {k: "yes" if x else "**NO**" for k, x in ok.items()}
     L = ["# ESG Decision Desk: verified numbers", "",
@@ -138,21 +143,26 @@ def markdown(o):
          f"{ex['mean_error_above_60']} vs {ex['mean_error_at_or_below_60']} for the rest (gap {ex['gap']}); "
          f"Rater A rewards their extra renewables by {ex['rater_a_reward_above_60_mean']} points, the tree by "
          f"{ex['tree_response_above_60_mean']} | {yn[6]} |",
-         f"| 7 | Fill with 0 visibly worse than median + flag | tree val RMSE {mo['zero']['rmse']} vs {mo['median_flag']['rmse']}; "
-         f"linear {ml['zero']['rmse']} vs {ml['median_flag']['rmse']} | {yn[7]} |", "",
+         f"| 7 | Fill with 0 visibly worse than median + flag | tree val RMSE {mo['zero']['rmse']} vs "
+         f"{mo['median_flag']['rmse']} | {yn[7]} |",
+         f"| 8 | Counting blank KPIs (Round 2 feature engineering) lowers validation RMSE | "
+         f"{fe['blank_count']['val_rmse']} vs {fe['none']['val_rmse']} raw, each at its best depth | {yn[8]} |", "",
          "## Models compared (validation / next year)", "",
          "| Model | Val RMSE | Val R2 | Next RMSE | Next R2 | Next shortlist accuracy |",
          "| --- | --- | --- | --- | --- | --- |"]
-    for name, key in [("Mean baseline", "mean_baseline"), ("Linear regression", "linear_clean"),
-                      (f"Decision tree, depth {bd}", "tree_clean_best"), ("Linear + leak", "linear_leak"),
-                      (f"Tree depth {bd} + leak", "tree_leak_best")]:
+    for name, key in [(f"Decision tree, depth {bd}", "tree_clean_best"),
+                      (f"Tree depth {bd} + leak", "tree_leak_best"), ("Tree depth 15", "tree_depth15")]:
         r = o[key]
         L.append(f"| {name} | {r['validation']['rmse']} | {r['validation']['r2']} | {r['next_year']['rmse']} | "
                  f"{r['next_year']['r2']} | {r['next_year']['shortlist_accuracy']:.1%} |")
     L += ["", "## Missing-value options (validation RMSE)", "",
-          "| Option | Tree | Linear | Training rows |", "| --- | --- | --- | --- |"]
+          "| Option | Tree | Training rows |", "| --- | --- | --- |"]
     for k, lab in [("drop", "Drop rows"), ("zero", "Fill 0"), ("median", "Median"), ("median_flag", "Median + flag")]:
-        L.append(f"| {lab} | {mo[k]['rmse']} | {ml[k]['rmse']} | {mo[k]['rows_used']} |")
+        L.append(f"| {lab} | {mo[k]['rmse']} | {mo[k]['rows_used']} |")
+    L += ["", "## Feature engineering (Round 2; median + flag, each at its best depth)", "",
+          "| Engineered | Best depth | Val RMSE | Val RMSE at depth 6 | Next RMSE |", "| --- | --- | --- | --- | --- |"]
+    L += [f"| {k} | {x['best_depth']} | {x['val_rmse']} | {x['val_rmse_depth6']} | {x['next_year_rmse']} |"
+          for k, x in fe.items()]
     L += ["", "## Depth curve (decision tree, min leaf 1)", "",
           "| Depth | Train R2 | Val RMSE | Val R2 |", "| --- | --- | --- | --- |"]
     L += [f"| {c['depth']} | {c['train_r2']} | {c['val_rmse']} | {c['val_r2']} |" for c in o["depth_curve"]]
@@ -165,11 +175,11 @@ def summary(o):
     for c in o["depth_curve"]:
         print(f'{c["depth"]:5d}  {c["train_r2"]:.3f}  {c["val_rmse"]:7.3f}  {c["val_r2"]:.3f}')
     print("best depth", o["best_depth"])
-    for k in ["mean_baseline", "linear_clean", "tree_clean_best", "linear_leak", "tree_leak_best"]:
+    for k in ["tree_clean_best", "tree_leak_best", "tree_depth15"]:
         print(f'{k:16s}', {s: (v["rmse"], v["r2"], v["shortlist_accuracy"]) for s, v in o[k].items()
                            if isinstance(v, dict)})
-    for k in ["missing_options", "missing_options_linear"]:
-        print(k, {m: (v["rmse"], v["r2"]) for m, v in o[k].items()})
+    print("missing_options", {m: (v["rmse"], v["r2"]) for m, v in o["missing_options"].items()})
+    print("feature_engineering", o["feature_engineering"])
     print("sector_confound", o["sector_confound"]); print("extrapolation", o["extrapolation"])
 
 

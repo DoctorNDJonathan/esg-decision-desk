@@ -85,3 +85,60 @@ def table(columns):
         links = "; ".join(f"[{SOURCES[k][0]}]({SOURCES[k][1]})" for k in keys)
         rows.append(f"| `{c}` | {meaning} | {unit} | {links} |")
     return "\n".join(rows)
+
+
+# Ishikawa (fishbone) diagram for Round 1: the effect is the Rater A ESG score; each bone is a
+# group of BRSR Core causes under one pillar (E, S or G). Context columns are not causes.
+BONES = [   # (pillar, bone label, columns)
+    ("E", "Climate & energy", ["Scope1_Emissions_tCO2e", "Scope2_Emissions_tCO2e", "GHG_Intensity",
+                               "Scope3_Disclosed", "Total_Energy_GJ", "Energy_Intensity", "Renewable_Energy_Pct"]),
+    ("S", "Health & safety", ["Wellbeing_Spend_Pct_Revenue", "Fatalities", "Permanent_Disabilities", "LTIFR"]),
+    ("G", "Board & conduct", ["Independent_Directors_Pct", "BRSR_Core_Assured", "Controversies",
+                              "Related_Party_Share_Pct"]),
+    ("E", "Water & waste", ["Water_Consumption_KL", "Water_Intensity", "Water_Discharge_Treated_Pct",
+                            "Total_Waste_MT", "Waste_Intensity", "Hazardous_Waste_Pct", "Waste_Recycled_Pct"]),
+    ("S", "People, communities & customers", ["Women_Workforce_Pct", "Female_Wages_Pct", "POSH_Complaints",
+                                              "POSH_Upheld", "Smaller_Towns_Wages_Pct", "MSME_Sourcing_Pct",
+                                              "Customer_Data_Breach_Pct", "Consumer_Complaints"]),
+    ("G", "Value-chain openness", ["Days_Payable", "Trading_House_Purchase_Pct", "Top10_Trading_Houses_Pct",
+                                   "Dealer_Sales_Pct", "Top10_Dealers_Pct"]),
+]
+PILLAR = {c: p for p, _, cols in BONES for c in cols}
+CONTEXT = ["Sector", "Market_Cap_Band", "Revenue_Cr", "ESG_Fund_Ownership_Pct"]
+
+# Evidence for the Features round: why these disclosures should relate to an ESG rating.
+CITATIONS = [
+    ("All", "Which ESG issues matter depends on the industry (materiality), so raters weigh pillars by sector.",
+     "Khan, Serafeim & Yoon (2016). Corporate sustainability: first evidence on materiality. "
+     "*The Accounting Review* 91(6), 1697–1724.", "https://doi.org/10.2308/accr-51383"),
+    ("All", "Rating providers disagree mainly because they measure different indicators and weigh them differently.",
+     "Berg, Kölbel & Rigobon (2022). Aggregate confusion: the divergence of ESG ratings. "
+     "*Review of Finance* 26(6), 1315–1344.", "https://doi.org/10.1093/rof/rfac033"),
+    ("All", "Mandatory sustainability reporting (such as BRSR) changes what investors can see and compare.",
+     "Christensen, Hail & Leuz (2021). Mandatory CSR and sustainability reporting: economic analysis and "
+     "literature review. *Review of Accounting Studies* 26, 1176–1248.", "https://doi.org/10.1007/s11142-021-09609-5"),
+    ("E", "Investors price carbon emissions and their intensity: emissions are a core input to E scores.",
+     "Bolton & Kacperczyk (2021). Do investors care about carbon risk? *Journal of Financial Economics* "
+     "142(2), 517–549.", "https://doi.org/10.1016/j.jfineco.2021.05.008"),
+    ("S, G", "Firms with strong sustainability policies differ in board oversight, stakeholder engagement and "
+     "disclosure.", "Eccles, Ioannou & Serafeim (2014). The impact of corporate sustainability on organizational "
+     "processes and performance. *Management Science* 60(11), 2835–2857.", "https://doi.org/10.1287/mnsc.2014.1984"),
+    ("S, G", "Negative ESG events (controversies) move value more than positive ones.",
+     "Krüger (2015). Corporate goodness and shareholder wealth. *Journal of Financial Economics* 115(2), 304–329.",
+     "https://doi.org/10.1016/j.jfineco.2014.09.008"),
+    ("Method", "Choose features for relevance and drop redundant ones; highly correlated columns add little.",
+     "Guyon & Elisseeff (2003). An introduction to variable and feature selection. *Journal of Machine "
+     "Learning Research* 3, 1157–1182.", "https://www.jmlr.org/papers/v3/guyon03a.html"),
+    ("Method", "A column known only after the outcome (leakage) makes validation look better than real use.",
+     "Kaufman, Rosset, Perlich & Stitelman (2012). Leakage in data mining. *ACM TKDD* 6(4), 15.",
+     "https://doi.org/10.1145/2382577.2382579"),
+    ("Method", "A correlation heatmap (corrgram) shows the pattern of many correlations at once.",
+     "Friendly (2002). Corrgrams: exploratory displays for correlation matrices. *The American Statistician* "
+     "56(4), 316–324.", "https://doi.org/10.1198/000313002533"),
+]
+
+
+def citations_md():
+    rows = ["| Pillar | What the evidence says | Source |", "| --- | --- | --- |"]
+    rows += [f"| {p} | {claim} | [{ref}]({url}) |" for p, claim, ref, url in CITATIONS]
+    return "\n".join(rows)

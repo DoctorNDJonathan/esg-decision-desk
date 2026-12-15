@@ -9,8 +9,8 @@ def table(code):
     """Finished students ranked; students still working listed after them with their round."""
     cl = CR.get(code)
     rows = [{"Student": n, "Decision quality": v.get("quality"), "Shortlist accuracy": v.get("accuracy"),
-             "Round": v.get("round", 0)} for n, v in (cl["students"].items() if cl else [])]
-    f = pd.DataFrame(rows, columns=["Student", "Decision quality", "Shortlist accuracy", "Round"])
+             "Attempts": v.get("attempts"), "Round": v.get("round", 0)} for n, v in (cl["students"].items() if cl else [])]
+    f = pd.DataFrame(rows, columns=["Student", "Decision quality", "Shortlist accuracy", "Attempts", "Round"])
     done = f.dropna(subset=["Decision quality"]).sort_values(["Decision quality", "Shortlist accuracy"],
                                                             ascending=False)
     key = done["Decision quality"] * 10 + done["Shortlist accuracy"].fillna(0)   # accuracy <= 1 only breaks ties
@@ -39,7 +39,7 @@ def show(code, me=None):
     if len(working):
         st.caption("Still working: " + ", ".join(f"{n} (round {r})" for n, r in
                                                  zip(working["Student"], working["Round"])))
-    st.caption("Ranked on decision quality first, because a sound process is what you control. "
+    st.caption("Each student's best attempt (of up to 3) counts. Ranked on decision quality first, because a sound process is what you control. "
                "Shortlist accuracy breaks ties; it also depends on luck and on any shocks.")
 
 

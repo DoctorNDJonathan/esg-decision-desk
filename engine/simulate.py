@@ -4,8 +4,9 @@ notebook check call it.
 decisions keys (filled in round by round):
   missing  : "drop" | "zero" | "median" | "median_flag"        (Round 2)
   features : list of input columns kept (may include the leak)  (Round 3)
-  model    : "baseline" | "linear" | "tree"                     (Round 4)
-  depth    : int 1-15, min_leaf : int                           (Round 4, tree only)
+  engineered: list of engine.features.OPTIONS keys              (Round 2, may be empty)
+  depth    : int 1-15, min_leaf : int                           (Round 4; the model is always a
+             decision tree regressor)
   cutoff   : fund cut-off on the 0-100 score, default 60        (Round 5)
 """
 from dataclasses import dataclass
@@ -17,7 +18,7 @@ from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 import config as C
 from engine import data, models
 
-DEFAULTS = dict(missing="median_flag", model="tree", depth=6, min_leaf=1, cutoff=C.CUTOFF)
+DEFAULTS = dict(missing="median_flag", engineered=(), depth=6, min_leaf=1, cutoff=C.CUTOFF)
 
 
 def metrics(y, p, cutoff=C.CUTOFF, mandate=C.CUTOFF):
@@ -104,7 +105,7 @@ def run(decisions=None, this=None, nxt=None):
     feats = list(d["features"])
     if d["missing"] == "drop":
         tr = tr.dropna(subset=[c for c in C.MISSING_COLS if c in feats])
-    m = models.build(d["model"], d["missing"], d["depth"], d["min_leaf"])
+    m = models.build(d["missing"], d["depth"], d["min_leaf"], d["engineered"])
     m.fit(tr[feats], tr[C.TARGET])
     return Result(m, feats, d, tr, va, nxt,
                   m.predict(tr[feats]), m.predict(va[feats]), m.predict(nxt[feats]))
@@ -116,7 +117,7 @@ def depth_curve(decisions=None, depths=range(1, 16), this=None, nxt=None):
         this, nxt = data.load()
     rows = []
     for depth in depths:
-        r = run({**(decisions or {}), "model": "tree", "depth": depth}, this, nxt)
+        r = run({**(decisions or {}), "depth": depth}, this, nxt)
         t, v = r.metrics("train"), r.metrics("valid")
         rows.append({"depth": depth, "train_rmse": t["rmse"], "train_r2": t["r2"],
                      "val_rmse": v["rmse"], "val_r2": v["r2"]})

@@ -38,9 +38,10 @@ seen but only **{d15_val:.2f}** on validation. Validation error is lowest at dep
 companies. Each one gives a confident-looking score from a handful of examples. Raise *minimum
 companies per leaf* to stop that.
 
-**Linear regression** scores validation RMSE **{lin_rmse:.2f}** against the best tree's **{tree_rmse:.2f}**.
-When many small rules simply add up, a single tree struggles (Hastie et al., 2009, §9.2). The tree's
-advantage is that its rules can be read aloud to the investment committee (Rudin, 2019).
+**Why a tree?** Its rules can be read aloud to the investment committee and checked against the rater's
+method (Rudin, 2019). The price is that one tree is unstable: small changes in the data can change its
+splits, and it predicts in steps (Hastie et al., 2009, §9.2). The best tree here has validation RMSE
+**{tree_rmse:.2f}** points.
 
 *Business lesson:* choose complexity on unseen data, not on the data you trained on.
 *References:* Breiman et al. (1984), *Classification and Regression Trees*; Rudin (2019), *Nature Machine
@@ -85,3 +86,19 @@ A change that does not cross a split changes nothing, however large. This is adv
 **model**, not proof that the company has become more sustainable.
 *Reference:* Wachter, Mittelstadt & Russell (2018), Counterfactual explanations without opening the black
 box, *Harvard Journal of Law & Technology* 31(2)."""
+
+R2_FE = """**Feature engineering is a hypothesis, tested on unseen companies.** At each option's best depth,
+validation RMSE is **{raw:.2f}** with raw columns, **{count:.2f}** with the count of blank KPIs,
+**{rel:.2f}** with sector-relative intensities and **{log:.2f}** with log GHG intensity.
+
+- *Count of blank KPIs* gives the tree one column for Rater A's disclosure gate, so one split can find
+  the silent companies.
+- *Sector-relative intensity* copies how Rater A benchmarks emissions, yet it need not help: the tree can
+  already split on `Sector`, and every extra column is one more chance to fit noise.
+- *Log GHG* builds the **same tree** on the training data, because a tree only uses the order of values.
+  Only the cut point between two training companies moves, which can flip an unseen company or two.
+
+*Business lesson:* build features from how the outcome is decided (here, the rater's method), then keep
+only those that help on data the model has not seen.
+*References:* Kuhn & Johnson (2019), *Feature Engineering and Selection*, CRC Press;
+Hastie, Tibshirani & Friedman (2009), *Elements of Statistical Learning*, §9.2."""

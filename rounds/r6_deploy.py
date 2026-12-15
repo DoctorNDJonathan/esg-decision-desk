@@ -50,8 +50,7 @@ def render(s):
     c1, c2 = st.columns([3, 2])
     c1.plotly_chart(charts.extrapolation(r.frame("next")), width="stretch")
     c2.plotly_chart(charts.overlap_bars(ov), width="stretch")
-    note = ("A linear model extends its slope past 60%, so its gap is smaller."
-            if d["model"] == "linear" else "")
+    note = ""
     if C.LEAK_COL in d["features"]:
         note += (" With the leak kept, most of these errors come from the blank leak column, not from "
                  "renewables. Start again without it to see the extrapolation effect alone.")
@@ -72,12 +71,10 @@ def render(s):
     b.plotly_chart(charts.overlap_bars(ov), width="stretch", key="slide_b")
     a, b = st.columns(2)
     a.markdown(f"**{SLIDES['rules_depth3']}**")
-    if d["model"] == "tree":
-        a.code(rules.rules_text(r.model, max_depth=3), language="text", wrap_lines=True)
-    else:
-        a.info("Only a decision tree can be shown as rules.")
+    a.code(rules.rules_text(r.model, max_depth=3), language="text", wrap_lines=True)
     b.markdown(f"**{SLIDES['rmse_by_depth']}**")
     b.plotly_chart(charts.depth_curve(curve), width="stretch", key="slide_d")
+    U.locked_note("r6")
     locked = U.is_locked("r6")
     pick = st.radio("Your slide", list(SLIDES), format_func=SLIDES.get, key="r6_pick", disabled=locked, index=None)
     if not U.lock_button("r6", {"slide": pick}, disabled=pick is None, label="Lock and see my scorecard"):
@@ -86,14 +83,18 @@ def render(s):
     st.divider()
     st.header("Your scorecard")
     parts, total = scoring.total(d, r.metrics("valid")["rmse"], curve["val_rmse"].min())
+    record_version(s, d, parts, total, acc, v["rmse"], n["rmse"])
     if s.get("role") == "student":
         from rounds import classroom as CR
-        CR.report(s.class_code, s.student, round=6, accuracy=acc, quality=total)
+        top = best_version(s.versions)
+        CR.report(s.class_code, s.student, round=6, accuracy=top["Shortlist accuracy"],
+                  quality=top["Decision quality"], attempts=len(s.versions))
     a, b = st.columns(2)
     a.metric("Shortlist accuracy", f"{acc:.1%}", help=f"Share of next year's filers on the correct side of {mandate}")
     b.metric("Decision quality", f"{total} / 12")
     st.dataframe(pd.DataFrame({"Round": list(parts), "Points (of 2)": list(parts.values())})
                  .set_index("Round").T, width="stretch")
+    versions(s)
     if s.get("role") == "student":
         from rounds import leaderboard
         rank, n_done = leaderboard.rank_of(s.class_code, s.student)
@@ -106,18 +107,80 @@ def render(s):
     st.caption("Open it in Google Colab (File → Upload notebook). Fill in the 'Why' lines before class.")
     if s.get("role") == "solo":
         _practise_shock(s)
-    c1, c2 = st.columns(2)
-    if c1.button("Try the what-if screen", key="to_whatif"):
-        s.round = 7
-        st.rerun()
-    if c2.button("Start again", key="restart"):
-        keep = ("role", "class_code", "student", "shocks", "shock_ids", "ack")
-        for k in [k for k in st.session_state if k not in keep]:
-            del st.session_state[k]
-        if s.get("role") == "solo":
-            s.shocks = []
-        s.round, s.decisions, s.locked = 0, {"name": s.get("student")} if s.get("student") else {}, {}
-        st.rerun()
+    st.button("Try the what-if screen", key="to_whatif", on_click=U.go, args=(7,))
+
+
+def _summary(d):
+    eng = ", ".join(d.get("engineered") or []) or "none"
+    return {"Missing values": d["missing"], "Engineered": eng,
+            "Columns kept": len(d["features"]) - (C.LEAK_COL in d["features"]),
+            "Post-rating column kept": "yes" if C.LEAK_COL in d["features"] else "no",
+            "Depth": d["depth"], "Min leaf": d["min_leaf"], "Cut-off": d["cutoff"], "Slide": d["slide"]}
+
+
+def record_version(s, d, parts, total, acc, val_rmse, next_rmse):
+    """One saved version per attempt: the decisions and both scores."""
+    s.setdefault("versions", [])
+    att = s.get("attempt", 1)
+    row = {"Attempt": att, **_summary(d), "Validation RMSE": round(val_rmse, 2), "Next-year RMSE": round(next_rmse, 2),
+           "Shortlist accuracy": acc, "Decision quality": total, **{f"{k} pts": v for k, v in parts.items()}}
+    s.versions = [x for x in s.versions if x["Attempt"] != att] + [row]
+
+
+def best_version(vs):
+    return max(vs, key=lambda x: (x["Decision quality"], x["Shortlist accuracy"]))
+
+
+def versions(s):
+    """Version control across attempts: compare scores and see what changed."""
+    vs = sorted(s.get("versions", []), key=lambda x: x["Attempt"])
+    att, left = s.get("attempt", 1), U.MAX_ATTEMPTS - s.get("attempt", 1)
+    st.subheader(f"Your versions ({len(vs)} of {U.MAX_ATTEMPTS} attempts)")
+    tab = pd.DataFrame(vs).set_index("Attempt")
+    st.dataframe(tab, width="stretch",
+                 column_config={"Shortlist accuracy": st.column_config.NumberColumn(format="percent"),
+                                "Decision quality": st.column_config.NumberColumn(format="%d / 12")})
+    if len(vs) > 1:
+        prev, cur = vs[-2], vs[-1]
+        changed = [k for k in _summary_keys() if prev[k] != cur[k]]
+        c = st.columns(3)
+        c[0].metric("Decision quality", f"{cur['Decision quality']} / 12",
+                    f"{cur['Decision quality'] - prev['Decision quality']:+d} vs attempt {prev['Attempt']}")
+        c[1].metric("Shortlist accuracy", f"{cur['Shortlist accuracy']:.1%}",
+                    f"{(cur['Shortlist accuracy'] - prev['Shortlist accuracy']) * 100:+.1f} pts")
+        c[2].metric("Validation RMSE", f"{cur['Validation RMSE']:.2f}",
+                    f"{cur['Validation RMSE'] - prev['Validation RMSE']:+.2f}", delta_color="inverse")
+        st.markdown("**What you changed:** " + ("; ".join(f"{k} {prev[k]} → {cur[k]}" for k in changed)
+                                                 if changed else "nothing"))
+    top = best_version(vs)
+    st.caption(f"Best so far: attempt {top['Attempt']} (ranked on decision quality, then accuracy)"
+               + (", which the class leaderboard shows." if s.get("role") == "student" else "."))
+    if left <= 0:
+        st.info("You have used all three attempts.")
+        return
+    with st.container(border=True):
+        st.markdown(f"**Improve your submission: attempt {att + 1} of {U.MAX_ATTEMPTS}.** Reopen a round; it and "
+                    "every later round unlock, and earlier rounds keep their decisions.")
+        st.caption("Careful: you have now seen next year's results. Changes made to chase them are tuned on the "
+                   "test set, so the next-year score flatters you (Cawley & Talbot, 2010, *JMLR* 11, 2079–2107). "
+                   "Justify each change with what you learned in Rounds 1–5.")
+        r = st.selectbox("Reopen from", list(range(1, 7)), format_func=lambda i: f"Round {i}: {U.ROUND_NAMES[i]}",
+                         key="reopen_from")
+        st.button(f"Start attempt {att + 1}", type="primary", key="new_attempt", icon=":material/restart_alt:",
+                  on_click=_new_attempt, args=(r,))
+
+
+def _new_attempt(r):
+    s = st.session_state
+    for i in range(r, 7):
+        s.locked.pop(f"r{i}", None)
+    s.attempt = s.get("attempt", 1) + 1
+    U.go(r)
+
+
+def _summary_keys():
+    return ["Missing values", "Engineered", "Columns kept", "Post-rating column kept", "Depth", "Min leaf",
+            "Cut-off", "Slide"]
 
 
 def _practise_shock(s):
