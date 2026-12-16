@@ -276,3 +276,70 @@ def test_data_dictionary_covers_every_feature():
     for meaning, unit, keys in DD.ENTRIES.values():
         assert meaning and unit and keys and all(k in DD.SOURCES for k in keys)
     assert DD.table(feats).count("\n") == len(feats) + 1
+
+
+# ---------------------------------------------------------------- executive summaries, deep trees, real BRSR
+def test_summary_statements_are_plain_and_merged(frames):
+    r = run(frames, depth=BEST, features=CLEAN)
+    lines = rules.summary(r.model, cutoff=60)
+    assert lines[0].startswith("**What moves the score most:**")
+    assert any("Score highest" in x for x in lines) and any("Score lowest" in x for x in lines)
+    assert lines[-1].startswith("**Against the 60 cut-off:**")
+    body = " ".join(lines)
+    assert "IF " not in body and "<=" not in body and "_" not in body     # words, not code
+    for g in rules._walk_raw(r.model, 3)[0]:                              # one phrase per column, even if asked twice
+        _, phrases = rules.describe(g["conds"])
+        assert len(phrases) == len({p.split(" above ")[0].split(" of ")[0].split(" between ")[0] for p in phrases})
+
+
+def test_describe_merges_ranges_and_counts():
+    conds = [("Renewable_Energy_Pct", 10.0, False), ("Renewable_Energy_Pct", 30.0, True),
+             ("Controversies", 1.5, False), ("missingindicator_LTIFR", 0.5, False),
+             ("Sector_Cement", 0.5, True), ("Sector_Pharma", 0.5, True)]
+    sector, phrases = rules.describe(conds, ["Sector"])
+    assert sector == "outside Cement and Pharma"
+    assert phrases == ["have renewable energy between 10 and 30%", "have 2 or more controversies",
+                       "left lost-time injury rate (LTIFR) blank"]
+
+
+def test_path_summary_matches_path(frames):
+    r = run(frames, depth=BEST, features=CLEAN)
+    one = r.valid[r.features].iloc[[0]]
+    text = rules.path_summary(r.model, one)
+    p = rules.path(r.model, one)
+    assert f"{p['companies']} training companies" in text and f"{p['score']:.1f}" in text
+
+
+def test_tree_picture_reaches_seven_levels(frames):
+    r = run(frames, depth=7, features=CLEAN)
+    t = r.model.named_steps["model"].tree_
+    assert rules.shown_leaves(r.model, 7) == int((t.children_left == -1).sum())     # down to every leaf
+    assert rules.shown_leaves(r.model, 3) <= 8
+    png = rules.tree_png(r.model, 7, dpi=20)
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+def test_real_brsr_figures_match_verified():
+    from content import real_brsr as RB
+    t = RB.table().set_index("Company")
+    for x in V["real_brsr"]:
+        got = t.loc[x["company"], "Renewable energy (%)"]
+        assert (x["renewable_pct"] is None and got != got) or close(got, x["renewable_pct"], 0.05)
+    assert close(t.loc["Infosys Ltd", "Renewable energy (%)"], 57.9, 0.05)           # 4,85,753 / 8,39,448 GJ
+    assert close(t.loc["Hindustan Unilever Ltd", "Women, permanent employees (%)"], 27.9, 0.05)   # 2,300 / 8,245
+    assert all(c["sources"] and all(u.startswith("https://") for _, u in c["sources"]) for c in RB.COMPANIES)
+
+
+def test_leaf_chart_is_horizontal(frames):
+    from rounds import charts
+    r = run(frames, depth=BEST, features=CLEAN)
+    fig = charts.leaf_hist(rules.leaf_sizes(r.model).to_frame())
+    assert fig.data[0].orientation == "h" and sum(fig.data[0].x) == len(rules.leaf_sizes(r.model))
+
+
+def test_fishbone_html_has_every_cause_and_a_phone_layout():
+    from content import data_dictionary as DD
+    from rounds import charts
+    h = charts.fishbone_html(DD.BONES, "note")
+    assert "@media (max-width: 760px)" in h
+    assert all(c.replace("_", " ") in h for _, _, cols in DD.BONES for c in cols)

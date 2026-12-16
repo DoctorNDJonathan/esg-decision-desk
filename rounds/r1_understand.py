@@ -3,12 +3,12 @@ import pandas as pd
 import streamlit as st
 
 import config as C
-from content import code_snippets as S, data_dictionary as DD, debriefs as D
+from content import code_snippets as S, data_dictionary as DD, debriefs as D, real_brsr as RB
 from engine import raters as R, scoring
 from rounds import charts, common as U
 
 
-@st.cache_resource
+@st.cache_data
 def _fishbone():
     w = R.A_WEIGHTS
     note = ("Rater A's pillar weights by sector (E · S · G): heavy industry "
@@ -16,7 +16,7 @@ def _fishbone():
             + " · ".join(f"{x:.0%}" for x in w["light"]) + "; other sectors "
             + " · ".join(f"{x:.0%}" for x in w["other"]) + ". Context columns (not causes): "
             + ", ".join(DD.CONTEXT) + ".")
-    return charts.fishbone(DD.BONES, note)
+    return charts.fishbone_html(DD.BONES, note)
 
 
 def render(s):
@@ -26,11 +26,12 @@ def render(s):
              "for **three charts** before the morning meeting. Which three would you look at?")
     this, _ = U.load()
     st.subheader("Cause and effect: an Ishikawa (fishbone) diagram")
-    st.pyplot(_fishbone(), width="stretch")
+    st.html(_fishbone())
     st.caption("Each bone is a group of causes under one pillar; the arrow points to the effect. "
                "Use it to ask *which causes could move the score, and for which sectors?* "
                "*References:* Ishikawa (1986), *Guide to Quality Control*, 2nd ed., Asian Productivity "
                "Organization; [ASQ: Fishbone diagram](https://asq.org/quality-resources/fishbone).")
+    real_filings(this)
     locked = U.is_locked("r1")
     U.locked_note("r1")
     pick = st.multiselect("Pick exactly three charts", list(scoring.CHARTS),
@@ -101,3 +102,25 @@ def explore(this):
                    "column that tracks the score *too* closely deserves a question about when it was measured. "
                    "*References:* Friendly (2002), *The American Statistician* 56(4), 316–324; "
                    "Tukey (1977), *Exploratory Data Analysis*, Addison-Wesley.")
+
+
+def real_filings(this):
+    """Real BRSR figures for five listed companies, with links to each filing (not used for training)."""
+    with st.expander("Real companies: what actual BRSR filings report", icon=":material/fact_check:"):
+        st.markdown("The 600 companies you model are **fictional**. To see how they compare with the real world, "
+                    "here are figures copied from five real **BRSR filings** (SEBI's mandatory report for the top "
+                    "1,000 listed companies). Blank = not found in the filing, so not guessed.")
+        st.dataframe(RB.table(), hide_index=True, width="stretch",
+                     column_config={c: st.column_config.NumberColumn(format="localized") for c in
+                                    ("Scope 1 (tCO2e)", "Scope 2 (tCO2e)", "Energy (GJ)", "Water consumed (KL)")})
+        st.markdown("**Where would they sit in this simulator?** Percentile = share of fictional companies in "
+                    "the same sector with a lower value.")
+        st.dataframe(RB.compare(this), hide_index=True, width="stretch")
+        st.caption("Note: Hindustan Unilever's renewable share (95.8%) is above anything in this year's fictional "
+                   "data (at most 60%). A tree cannot predict beyond the range it was trained on; you will meet "
+                   "this again in Round 6.")
+        st.markdown("**Sources (company filings):**\n" + RB.sources_md())
+        st.caption("Percentages are computed from the two reported figures (renewable GJ ÷ total GJ; women ÷ all "
+                   "permanent employees). *Reference:* [SEBI BRSR circular, 10 May 2021]"
+                   "(https://www.sebi.gov.in/legal/circulars/may-2021/business-responsibility-and-sustainability-"
+                   "reporting-by-listed-entities_50096.html).")

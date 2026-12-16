@@ -8,7 +8,7 @@ from rounds import charts, common as U
 
 SLIDES = {"shortlist_errors": "A. Next year's shortlist, with wrongly included and excluded companies",
           "rater_overlap": "B. Rater A vs Rater B: how many companies both would shortlist",
-          "rules_depth3": "C. The tree's rules, first three levels",
+          "rules_depth3": "C. What the tree says, in plain words (executive summary)",
           "rmse_by_depth": "D. Error by tree depth"}
 
 
@@ -22,15 +22,16 @@ def render(s):
     v, n = r.metrics("valid", d["cutoff"]), r.metrics("next", d["cutoff"])
     mandate = r.decisions["mandate"]
     acc = scoring.shortlist_accuracy(r.nxt[C.TARGET], r.next_p, d["cutoff"], mandate)
+    calm = U.run(d, shocked=False) if U.active_shocks() else r
+    n0 = calm.metrics("next", d["cutoff"])
+    acc0 = scoring.shortlist_accuracy(calm.nxt[C.TARGET], calm.next_p, d["cutoff"])
     c = st.columns(4)
-    c[0].metric("Next-year RMSE", f"{n['rmse']:.2f}", f"{n['rmse'] - v['rmse']:+.2f} vs validation",
-                delta_color="inverse")
-    c[1].metric("Next-year R²", f"{n['r2']:.3f}", f"{n['r2'] - v['r2']:+.3f} vs validation")
-    c[2].metric("Shortlist accuracy", f"{acc:.1%}")
-    c[3].metric("Shortlisted by your model", n["shortlisted"])
+    U.metric(c[0], "Next-year RMSE", f"{n['rmse']:.2f}", f"{n0['rmse']:.2f}",
+             f"{n['rmse'] - v['rmse']:+.2f} vs validation", delta_color="inverse")
+    U.metric(c[1], "Next-year R²", f"{n['r2']:.3f}", f"{n0['r2']:.3f}", f"{n['r2'] - v['r2']:+.3f} vs validation")
+    U.metric(c[2], "Shortlist accuracy", f"{acc:.1%}", f"{acc0:.1%}")
+    U.metric(c[3], "Shortlisted by your model", n["shortlisted"], n0["shortlisted"])
     if U.active_shocks():
-        calm = U.run(d, shocked=False)
-        acc0 = scoring.shortlist_accuracy(calm.nxt[C.TARGET], calm.next_p, d["cutoff"])
         with st.container(border=True):
             st.markdown(f":material/campaign: **This year's shocks ({len(U.active_shocks())})**: "
                         + "; ".join(SH.describe(x)[0] for x in U.active_shocks()) + ".")
@@ -71,7 +72,8 @@ def render(s):
     b.plotly_chart(charts.overlap_bars(ov), width="stretch", key="slide_b")
     a, b = st.columns(2)
     a.markdown(f"**{SLIDES['rules_depth3']}**")
-    a.code(rules.rules_text(r.model, max_depth=3), language="text", wrap_lines=True)
+    with a.container(border=True, key="exec_rules_r6"):
+        st.markdown("\n".join(f"- {x}" for x in rules.summary(r.model, cutoff=d["cutoff"])))
     b.markdown(f"**{SLIDES['rmse_by_depth']}**")
     b.plotly_chart(charts.depth_curve(curve), width="stretch", key="slide_d")
     U.locked_note("r6")
@@ -90,7 +92,8 @@ def render(s):
         CR.report(s.class_code, s.student, round=6, accuracy=top["Shortlist accuracy"],
                   quality=top["Decision quality"], attempts=len(s.versions))
     a, b = st.columns(2)
-    a.metric("Shortlist accuracy", f"{acc:.1%}", help=f"Share of next year's filers on the correct side of {mandate}")
+    U.metric(a, "Shortlist accuracy", f"{acc:.1%}", f"{acc0:.1%}",
+             help=f"Share of next year's filers on the correct side of {mandate}")
     b.metric("Decision quality", f"{total} / 12")
     st.dataframe(pd.DataFrame({"Round": list(parts), "Points (of 2)": list(parts.values())})
                  .set_index("Round").T, width="stretch")

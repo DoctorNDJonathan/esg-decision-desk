@@ -68,14 +68,16 @@ def wrong_decisions(r, d):
     p = rules.path(r.model, company)
     a, b = st.columns(2)
     with a:
-        st.markdown("**1. The rules your tree followed**")
+        st.markdown("**1. Why the tree scored it this way**")
+        st.markdown(rules.path_summary(r.model, company))
         lines = []
         for i, step in enumerate(p["steps"]):
             raw = company[step["feature"]].iloc[0] if step["feature"] in company else None
             shown = ("blank" if raw is not None and pd.isna(raw) else
                      (f"{raw:,.3g}" if isinstance(raw, (int, float)) else str(raw)) if raw is not None else None)
             lines.append(f"{i + 1}. {step['test']}" + (f"  *(this company: {shown})*" if shown else ""))
-        st.markdown("\n".join(lines))
+        with st.expander("Each question the tree asked"):
+            st.markdown("\n".join(lines))
         st.markdown(f"→ leaf of **{p['companies']} training companies**, average **{p['score']:.1f}** "
                     f"(their scores spread ± {p['spread']:.1f}).")
         if one["In_by_model"]:
