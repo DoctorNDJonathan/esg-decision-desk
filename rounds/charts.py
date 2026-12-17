@@ -93,10 +93,15 @@ def depth_curve(curve, depth=None):
 
 
 def leaf_hist(sizes):
-    fig = px.histogram(sizes, x="companies_in_leaf", nbins=30, color_discrete_sequence=[COL["teal"]],
-                       labels={"companies_in_leaf": "Training companies in the leaf"})
-    fig.update_yaxes(title="Leaves")
-    return plotly_layout(fig, title="How many companies stand behind each prediction?", height=300)
+    """Horizontal bars: one bar per leaf size, length = how many leaves hold that many companies."""
+    g = sizes["companies_in_leaf"].value_counts().sort_index().rename_axis("size").reset_index(name="leaves")
+    fig = go.Figure(go.Bar(x=g["leaves"], y=g["size"], orientation="h", marker_color=COL["teal"],
+                           text=g["leaves"], textposition="outside", cliponaxis=False,
+                           hovertemplate="%{x} leaves hold %{y} training companies each<extra></extra>"))
+    fig.update_xaxes(title="Number of leaves", rangemode="tozero")
+    fig.update_yaxes(title="Training companies in the leaf", type="category" if len(g) <= 25 else "linear")
+    return plotly_layout(fig, title="How many companies stand behind each leaf?",
+                         height=min(640, max(300, 22 * len(g) + 120)))
 
 
 def actual_vs_pred(frame, cutoff, title):
@@ -158,39 +163,6 @@ PILLAR_COL = {"E": COL["moss"], "S": COL["teal"], "G": COL["accent"]}
 PILLAR_NAME = {"E": "Environment", "S": "Social", "G": "Governance"}
 
 
-def fishbone(bones, weights_note=""):
-    """Ishikawa (cause-and-effect) diagram: causes grouped on bones, the effect at the head.
-    Matplotlib Figure (not pyplot), so it is safe in Streamlit."""
-    from matplotlib.figure import Figure
-    fig = Figure(figsize=(15, 8.2), layout="constrained")
-    ax = fig.subplots()
-    ax.set_xlim(-0.3, 15.2)
-    ax.set_ylim(-5.4, 5.4)
-    ax.axis("off")
-    ax.annotate("", xy=(12.35, 0), xytext=(0, 0),
-                arrowprops=dict(arrowstyle="-|>", lw=3, color=COL["ink"], mutation_scale=25))
-    ax.text(13.7, 0, "EFFECT\nRater A\nESG score\n(0–100)", ha="center", va="center", fontsize=13, weight="bold",
-            color=COL["ink"], bbox=dict(boxstyle="round,pad=0.6", fc="#F5EBDD", ec=COL["ink"], lw=1.5))
-    xs = [1.2, 5.0, 8.8]
-    for i, (pillar, label, cols) in enumerate(bones):
-        top = i < 3
-        sign = 1 if top else -1
-        x0, y0, x1 = xs[i % 3], 4.3 * sign, xs[i % 3] + 2.6
-        c = PILLAR_COL[pillar]
-        ax.plot([x0, x1], [y0, 0], color=c, lw=2.5)
-        ax.text(x0, y0 + 0.45 * sign, f"{pillar} · {label}", ha="center", va="center", fontsize=11, weight="bold",
-                color="white", bbox=dict(boxstyle="round,pad=0.35", fc=c, ec=c))
-        n = len(cols)
-        for j, col in enumerate(cols):
-            f = (j + 0.6) / (n + 0.2)
-            y = y0 * (1 - f)
-            x = x0 + (x1 - x0) * f
-            ax.plot([x - 0.25, x], [y, y], color=c, lw=1)
-            ax.text(x - 0.3, y, col.replace("_", " "), ha="right", va="center", fontsize=8.5, color=COL["ink"])
-    ax.text(0, -5.25, weights_note, fontsize=9, color=COL["muted"], va="bottom")
-    return fig
-
-
 def univariate(df, col):
     if pd.api.types.is_numeric_dtype(df[col]):
         fig = px.histogram(df, x=col, nbins=30, marginal="box", color_discrete_sequence=[COL["teal"]],
@@ -249,3 +221,66 @@ def redundant_pairs(m, threshold=0.7):
                 out.append({"Column A": a, "Column B": b, "Spearman ρ": round(float(m.loc[a, b]), 2)})
     return pd.DataFrame(out, columns=["Column A", "Column B", "Spearman ρ"]).sort_values(
         "Spearman ρ", key=abs, ascending=False)
+
+
+def fishbone_html(bones, weights_note=""):
+    """Responsive Ishikawa (cause-and-effect) diagram in HTML and CSS.
+
+    Wide screens: three bones above and three below a spine that points to the effect.
+    Narrow screens (phones): the effect comes first and the bones stack as full-width cards,
+    so text keeps a readable size instead of shrinking with a fixed-size picture."""
+    import html
+    cards = []
+    for i, (pillar, label, cols) in enumerate(bones):
+        c = PILLAR_COL[pillar]
+        items = "".join(f"<li>{html.escape(x.replace('_', ' '))}</li>" for x in cols)
+        pos = "fb-up" if i < 3 else "fb-down"
+        cards.append(f'<div class="fb-bone {pos}" style="--c:{c}"><div class="fb-tag">{pillar} · '
+                     f'{html.escape(label)}</div><ul>{items}</ul></div>')
+    legend = "".join(f'<span><i style="background:{PILLAR_COL[p]}"></i>{PILLAR_NAME[p]}</span>' for p in "ESG")
+    return f"""
+<style>
+.fb {{ display:grid; grid-template-columns: repeat(3, minmax(0,1fr)) minmax(120px,170px); gap:10px 14px;
+       font-family: inherit; color:{COL['ink']}; }}
+.fb-bone {{ position:relative; border:1px solid var(--c); border-left:6px solid var(--c); border-radius:8px;
+            background:{COL['card']}; padding:8px 10px; }}
+.fb-tag {{ font-weight:700; color:#fff; background:var(--c); display:inline-block; border-radius:6px;
+           padding:2px 8px; font-size:0.85rem; margin-bottom:4px; }}
+.fb-bone ul {{ margin:0; padding-left:1.1rem; font-size:0.82rem; line-height:1.35; }}
+.fb-up::after, .fb-down::before {{ content:""; position:absolute; left:55%; width:3px; height:18px;
+            background:var(--c); transform:skewX(-35deg); }}
+.fb-up::after {{ bottom:-19px; }}
+.fb-down::before {{ top:-19px; transform:skewX(35deg); }}
+.fb-legend {{ grid-row:1; }}
+.fb-up {{ grid-row:2; }} .fb-down {{ grid-row:4; }}
+.fb-spine {{ grid-column:1 / 4; grid-row:3; align-self:center; height:4px; background:{COL['ink']}; position:relative;
+             margin:6px 0; }}
+.fb-spine::after {{ content:""; position:absolute; right:-14px; top:-8px; border-left:16px solid {COL['ink']};
+                    border-top:10px solid transparent; border-bottom:10px solid transparent; }}
+.fb-head {{ grid-column:4; grid-row:2 / 5; align-self:center; text-align:center; font-weight:700;
+            background:#F5EBDD; border:2px solid {COL['ink']}; border-radius:12px; padding:14px 8px;
+            font-size:1rem; }}
+.fb-head small {{ display:block; font-weight:400; font-size:0.78rem; }}
+.fb-note {{ grid-column:1 / -1; grid-row:5; font-size:0.78rem; color:{COL['muted']}; }}
+.fb-legend {{ grid-column:1 / -1; font-size:0.8rem; display:flex; gap:14px; flex-wrap:wrap; }}
+.fb-legend i {{ display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px;
+                vertical-align:-1px; }}
+@media (max-width: 760px) {{
+  .fb {{ grid-template-columns: 1fr; }}
+  .fb-head, .fb-legend, .fb-up, .fb-down, .fb-note {{ grid-column:1; grid-row:auto; }}
+  .fb-head {{ order:-2; }} .fb-legend {{ order:-1; }}
+  .fb-head::after {{ content:"▲ causes below point to this effect"; display:block; font-weight:400;
+                     font-size:0.75rem; margin-top:4px; }}
+  .fb-spine, .fb-up::after, .fb-down::before {{ display:none; }}
+  .fb-bone ul {{ columns: 2; column-gap: 1.4rem; }}
+}}
+@media (max-width: 420px) {{ .fb-bone ul {{ columns: 1; }} }}
+</style>
+<div class="fb" role="img" aria-label="Ishikawa diagram: six groups of BRSR Core causes of the Rater A ESG score">
+  <div class="fb-legend">{legend}</div>
+  {''.join(cards[:3])}
+  <div class="fb-spine"></div>
+  <div class="fb-head">EFFECT<br>Rater A ESG score<small>(0–100)</small></div>
+  {''.join(cards[3:])}
+  <div class="fb-note">{html.escape(weights_note)}</div>
+</div>"""

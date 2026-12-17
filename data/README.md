@@ -47,3 +47,11 @@ of SEBI's BRSR Core (circular SEBI/HO/CFD/CFD-SEC-2/P/CIR/2023/122, 12 July 2023
 | `ESG_Fund_Ownership_Pct` | % of shares held by ESG funds at year end | **Planted leakage**: set after the rating; blank next year |
 | `Rater_A_Score` | 0–100 | **Target** |
 | `Rater_B_Score` | 0–100 | A second rater, shown in Round 6 only |
+
+## Real BRSR figures (comparison only)
+
+`content/real_brsr.py` holds headline figures for five real listed companies (Infosys, Hindustan Unilever,
+Cipla, HDFC Asset Management, UltraTech Cement), copied from each company's own BRSR filing, with a link to
+the filing and the financial year. They appear in Round 1 ("Real companies: what actual BRSR filings report")
+and are **not** used to train or score any model. Real fields: Scope 1, Scope 2, total energy, renewable
+energy, water consumed, women among permanent employees. A field the filing did not give is left blank.

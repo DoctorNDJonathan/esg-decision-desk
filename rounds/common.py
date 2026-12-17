@@ -84,6 +84,70 @@ STYLE = """<style>
 </style>"""
 
 
+def scroll_image(png, alt, focus=0.5):
+    """A picture wider than the screen, in a box that scrolls sideways (swipe on a phone).
+    Opens scrolled to `focus` (share of the width), e.g. where a tree's root sits. Shown in a small iframe so the
+    scroll position can be set; returns nothing."""
+    import base64
+    import struct
+
+    import streamlit.components.v1 as components
+    w, h = struct.unpack(">II", png[16:24])                  # PNG header: width, height in pixels
+    b64 = base64.b64encode(png).decode()
+    components.html(
+        f'<div id="box" style="overflow-x:auto;border:1px solid {COL["grid"]};border-radius:8px;background:#fff">'
+        f'<img src="data:image/png;base64,{b64}" alt="{alt}" width="{w}" height="{h}" '
+        'style="max-width:none;display:block"></div>'
+        '<p style="font:13px sans-serif;color:#857259;margin:4px 0 0">Scroll or swipe sideways to see every '
+        'branch. The picture opens at the first question (the root).</p>'
+        '<script>const b=document.getElementById("box");'
+        f'b.scrollLeft=Math.max(0,{focus:.4f}*b.scrollWidth-b.clientWidth/2);</script>', height=h + 60)
+
+
+SHOCK_BG = "#FCEBDD"   # warm amber wash: the page looks different while a shock is in force
+
+SHOCK_STYLE = f"""<style>
+.stApp, [data-testid="stAppViewContainer"], [data-testid="stHeader"] {{ background: {SHOCK_BG} !important; }}
+[data-testid="stSidebar"] {{ background: #F6DCC6 !important; }}
+.shock-banner {{ background:{COL['accent']}; color:#fff; border-radius:8px; padding:8px 14px; margin-bottom:8px;
+                 font-weight:600; }}
+</style>"""
+
+METRIC_CSS = """<style>
+.sm { margin-bottom: 0.6rem; }
+.sm .l { font-size: 0.875rem; color: rgba(34,27,21,0.75); }
+.sm .v { font-size: 2.1rem; font-weight: 600; line-height: 1.2; color: #221B15; }
+.sm .v sub { font-size: 0.95rem; font-weight: 500; color: #857259; margin-left: 6px; vertical-align: sub; }
+.sm .d { font-size: 0.85rem; }
+@media (max-width: 640px) { .sm .v { font-size: 1.7rem; } }
+</style>"""
+
+
+def shock_banner():
+    """Called once per page when shocks are active: colours the page and says why."""
+    sh = active_shocks()
+    if not sh:
+        return
+    st.markdown(SHOCK_STYLE + METRIC_CSS, unsafe_allow_html=True)
+    titles = "; ".join(SH.describe(x)[0] for x in sh)
+    st.markdown(f'<div class="shock-banner">⚡ Shock in force ({len(sh)}): {titles}. Small grey numbers '
+                f'<sub>like this</sub> show the score without the shock.</div>', unsafe_allow_html=True)
+
+
+def metric(where, label, value, base=None, delta=None, help=None, delta_color="normal"):
+    """st.metric, plus the value without shocks as a subscript when a shock is in force.
+    `base` is the same number formatted the same way, computed without shocks."""
+    if base is None or not active_shocks():
+        where.metric(label, value, delta, help=help, delta_color=delta_color)
+        return
+    import html
+    d = f'<div class="d">{html.escape(str(delta))}</div>' if delta else ""
+    tip = f' title="{html.escape(help)}"' if help else ""
+    where.markdown(f'<div class="sm"{tip}><div class="l">{html.escape(label)}</div>'
+                   f'<div class="v">{html.escape(str(value))}<sub>{html.escape(str(base))} without shock</sub></div>'
+                   f'{d}</div>', unsafe_allow_html=True)
+
+
 def header(i, title, situation):
     back_button()
     st.caption(f"ROUND {i} OF 6 · {ROUND_NAMES[i].upper()}" if 0 < i < 7 else

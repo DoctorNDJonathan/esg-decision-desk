@@ -46,6 +46,16 @@ Unless stated, the model is a decision tree regressor at the best validation dep
 | log_ghg | 6 | 9.0285 | 9.0285 | 8.9311 |
 | all_three | 5 | 9.0881 | 9.4813 | 8.8664 |
 
+## Real BRSR filings (Round 1 comparison; not used for training)
+
+| Company | FY | Renewable % | Percentile vs fictional peers | Women % (permanent) | Percentile |
+| --- | --- | --- | --- | --- | --- |
+| Infosys Ltd | 2023-24 | 57.9 | 95 | 39.3 | 61 |
+| Hindustan Unilever Ltd | 2023-24 | 95.8 | 100 | 27.9 | 92 |
+| Cipla Ltd | 2023-24 | 28.9 | 73 | None | None |
+| HDFC Asset Management Co. Ltd | 2023-24 | None | None | 27.8 | 38 |
+| UltraTech Cement Ltd | 2022-23 | 0.4 | 26 | 4.8 | 0 |
+
 ## Depth curve (decision tree, min leaf 1)
 
 | Depth | Train R2 | Val RMSE | Val R2 |

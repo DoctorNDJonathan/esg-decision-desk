@@ -6,6 +6,12 @@ from engine import rules, scoring
 from rounds import charts, common as U
 
 
+@st.cache_data(max_entries=32, show_spinner="Drawing the tree…")
+def _tree_png(key, levels):
+    d = {k: (list(v) if isinstance(v, tuple) else v) for k, v in key}
+    return rules.tree_png_root(U.run(d).model, levels)
+
+
 def render(s):
     U.header(4, "Tune your decision tree",
              "The investment committee wants a model it can **read aloud**, so the fund uses a **decision tree "
@@ -45,19 +51,29 @@ def render(s):
     c1.plotly_chart(charts.depth_curve(curve, d["depth"]), width="stretch")
     c2.plotly_chart(charts.overfit_bars(curve), width="stretch")
     st.subheader("Your tree as a picture")
-    top = min(4, mine.model.named_steps["model"].get_depth())
+    top = min(7, mine.model.named_steps["model"].get_depth())
     show = st.slider("Levels of questions to draw", 1, top, min(3, top), key="r4_tree_levels",
-                     help="Deeper levels get too small to read on screen, so the picture stops at 4. "
-                          "Grey '(...)' boxes mean the tree keeps asking questions below. Use the "
-                          "full-screen button on the picture to zoom.") if top > 1 else 1
-    fig = rules.tree_figure(mine.model, show)
-    st.pyplot(fig, width="stretch")
+                     help="Up to 7 levels, down to the leaves. From level 5 the picture is wider than the screen: "
+                          "scroll sideways (swipe on a phone) or download it. Grey '(...)' boxes mean the tree "
+                          "keeps asking questions below.") if top > 1 else 1
+    if show <= 4:
+        st.pyplot(rules.tree_figure(mine.model, show), width="stretch")
+    else:
+        png, root = _tree_png(U._key(d), show)
+        U.scroll_image(png, f"Your decision tree, {show} levels", root)
+        st.download_button("Download the full tree picture (PNG)", png, f"my_tree_{show}_levels.png",
+                           mime="image/png", icon=":material/download:", key="r4_tree_png")
     st.caption("Read from the top. Each box asks one question: go **left if true**, right if false. "
                "**samples** = training companies that reach the box; **value** = their average Rater A "
                "score, which is the prediction if the tree stopped there (darker = higher). "
                "For *_left_blank* and *Sector_...* questions, <= 0.5 means 'no'.")
-    st.subheader("Your tree as rules (first three levels)")
-    st.code(rules.rules_text(mine.model, max_depth=3), language="text", wrap_lines=True)
+    st.subheader("What your tree says, in plain words")
+    st.markdown("Statements you could put in an executive summary. They read the tree three levels down and "
+                "merge repeated questions into one range.")
+    with st.container(border=True, key="exec_rules_r4"):
+        st.markdown("\n".join(f"- {x}" for x in rules.summary(mine.model, cutoff=d.get("cutoff", 60))))
+    with st.expander("Every rule, step by step (first three levels)"):
+        st.code(rules.rules_text(mine.model, max_depth=3), language="text", wrap_lines=True)
     sizes = rules.leaf_sizes(mine.model)
     small = int((sizes < 5).sum())
     st.plotly_chart(charts.leaf_hist(sizes.to_frame()), width="stretch")

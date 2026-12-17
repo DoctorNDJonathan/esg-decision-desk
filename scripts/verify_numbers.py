@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import config as C  # noqa: E402
 from engine import data, raters as R, simulate  # noqa: E402
+from content import real_brsr as RB  # noqa: E402
 
 CUT, TARGET = C.CUTOFF, C.TARGET
 
@@ -91,6 +92,16 @@ def main():
         "mean_error_at_or_below_60": round(ex["mean_error_rest"], 2),
         "gap": round(ex["mean_error_above"] - ex["mean_error_rest"], 2)}
     out["tree_clean_best_overlap"] = m_clean.rater_overlap()
+    rt, rc = RB.table(), RB.compare(this)           # real BRSR filings (not used for training)
+    out["real_brsr"] = [{"company": t["Company"], "fy": t["FY"],
+                         "renewable_pct": None if t["Renewable energy (%)"] != t["Renewable energy (%)"] else t["Renewable energy (%)"],
+                         "women_pct": None if t["Women, permanent employees (%)"] != t["Women, permanent employees (%)"]
+                         else t["Women, permanent employees (%)"],
+                         "renewable_percentile": None if c["Renewable: percentile vs fictional peers"] != c["Renewable: percentile vs fictional peers"]
+                         else int(c["Renewable: percentile vs fictional peers"]),
+                         "women_percentile": None if c["Women: percentile vs fictional peers"] != c["Women: percentile vs fictional peers"]
+                         else int(c["Women: percentile vs fictional peers"])}
+                        for (_, t), (_, c) in zip(rt.iterrows(), rc.iterrows())]
 
     md = markdown(out)                      # also records out["checks_pass"]
     (ROOT / "docs/verified_numbers.json").write_text(json.dumps(out, indent=2))
@@ -163,6 +174,11 @@ def markdown(o):
           "| Engineered | Best depth | Val RMSE | Val RMSE at depth 6 | Next RMSE |", "| --- | --- | --- | --- | --- |"]
     L += [f"| {k} | {x['best_depth']} | {x['val_rmse']} | {x['val_rmse_depth6']} | {x['next_year_rmse']} |"
           for k, x in fe.items()]
+    L += ["", "## Real BRSR filings (Round 1 comparison; not used for training)", "",
+          "| Company | FY | Renewable % | Percentile vs fictional peers | Women % (permanent) | Percentile |",
+          "| --- | --- | --- | --- | --- | --- |"]
+    L += [f"| {x['company']} | {x['fy']} | {x['renewable_pct']} | {x['renewable_percentile']} | {x['women_pct']} | "
+          f"{x['women_percentile']} |" for x in o["real_brsr"]]
     L += ["", "## Depth curve (decision tree, min leaf 1)", "",
           "| Depth | Train R2 | Val RMSE | Val R2 |", "| --- | --- | --- | --- |"]
     L += [f"| {c['depth']} | {c['train_r2']} | {c['val_rmse']} | {c['val_r2']} |" for c in o["depth_curve"]]

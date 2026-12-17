@@ -326,6 +326,48 @@
     "model_and_a": 76,
     "model_and_b": 49
   },
+  "real_brsr": [
+    {
+      "company": "Infosys Ltd",
+      "fy": "2023-24",
+      "renewable_pct": 57.9,
+      "women_pct": 39.3,
+      "renewable_percentile": 95,
+      "women_percentile": 61
+    },
+    {
+      "company": "Hindustan Unilever Ltd",
+      "fy": "2023-24",
+      "renewable_pct": 95.8,
+      "women_pct": 27.9,
+      "renewable_percentile": 100,
+      "women_percentile": 92
+    },
+    {
+      "company": "Cipla Ltd",
+      "fy": "2023-24",
+      "renewable_pct": 28.9,
+      "women_pct": null,
+      "renewable_percentile": 73,
+      "women_percentile": null
+    },
+    {
+      "company": "HDFC Asset Management Co. Ltd",
+      "fy": "2023-24",
+      "renewable_pct": null,
+      "women_pct": 27.8,
+      "renewable_percentile": null,
+      "women_percentile": 38
+    },
+    {
+      "company": "UltraTech Cement Ltd",
+      "fy": "2022-23",
+      "renewable_pct": 0.4,
+      "women_pct": 4.8,
+      "renewable_percentile": 26,
+      "women_percentile": 0
+    }
+  ],
   "checks_pass": {
     "1": true,
     "2": true,

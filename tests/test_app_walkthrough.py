@@ -121,3 +121,16 @@ def test_three_attempts_with_versions():
     assert len(at.session_state["versions"]) == 3
     assert not [b for b in at.button if b.key == "new_attempt"]
     assert any("all three attempts" in i.value for i in at.info)
+
+
+def test_shock_colours_page_and_shows_unshocked_scores():
+    at = walk(["score_by_sector", "ghg_within_sector", "missing_vs_score"], "median_flag", CLEAN, BEST, 60,
+              "shortlist_errors")
+    at.button(key="solo_apply").click().run()
+    assert not at.exception, at.exception
+    html = " ".join(m.value for m in at.markdown)
+    assert "shock-banner" in html and "#FCEBDD" in html
+    assert "without shock</sub>" in html
+    at.button(key="to_whatif").click().run()
+    assert not at.exception, at.exception
+    assert "without shock</sub>" in " ".join(m.value for m in at.markdown)

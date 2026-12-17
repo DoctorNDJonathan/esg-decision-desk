@@ -87,6 +87,7 @@ with st.sidebar:
     st.button("Sign out", on_click=sign_out, key="signout")
     st.caption("Companies and ratings are fictional. MIT licence · Nikhil D Jonathan, XIME Bengaluru")
 
+U.shock_banner()
 if s.role == "student" and s.get("show_board"):
     leaderboard.render(s)
 else:
