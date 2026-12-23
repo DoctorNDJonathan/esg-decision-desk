@@ -4,8 +4,8 @@ For the PromptEd form (3 minutes at most) and YouTube. The narration is about 40
 
 ## Before you record
 - **Two browser windows**, both zoomed to 90%, 1920×1080:
-  - **Window A (student).** "Practise alone" → Start practising.
-  - **Window B (instructor).** Instructor → passcode → open a class called "Demo". Join it from Window A as "Demo student" if you want the shock to show live.
+  - **Window A (student).** "Practise alone" → Start practising, for every scene except scene 8.
+  - **Window B (instructor).** Instructor → passcode → open a class called "Demo". For scene 8, first sign out in Window A and join this class from the Student tab as "Demo student", because a class shock reaches only students who joined that class.
 - Walk through all six rounds once before recording, so every screen loads instantly. Then sign out and start again.
 - Record each scene as its own clip and join them afterwards. Free Streamlit apps can pause for a moment, and you can cut the pause out.
 - **Captions on screen** (grey lines below) help viewers who watch with the sound off, and suit YouTube.
@@ -24,7 +24,7 @@ For the PromptEd form (3 minutes at most) and YouTube. The narration is about 40
 **Say:**
 > "You're an analyst at Grace Asset Management, a fictional fund house launching an ESG fund under SEBI's rules. You have BRSR Core disclosures for six hundred fictional companies. Predict each one's ESG score, and shortlist those at sixty or above."
 
-*Caption: Companies and ratings are fictional · BRSR Core format (SEBI, 2023)*
+*Caption: The 600 companies and their ratings are fictional · BRSR Core format (SEBI, 2023)*
 
 ## Scene 3 · Round 1, Understand (0:24–0:48)
 **Click:** Start Round 1. Pause on the **fishbone**, then open the **Real companies** expander. Then pick 3 charts, including "GHG within sector", and press **Lock decision**.
@@ -94,7 +94,7 @@ For the PromptEd form (3 minutes at most) and YouTube. The narration is about 40
 > ▶ Try it: https://esg-decision-desk-busvfdtvo37dv2okyd9zjm.streamlit.app/
 > 💻 Source (MIT): https://github.com/DoctorNDJonathan/esg-decision-desk
 >
-> Co-created by Nikhil D Jonathan and Dr. Vijayalakshmi Iyengar, XIME Bengaluru. Built with Claude (Anthropic). All companies and ratings in the simulator are fictional.
+> Co-created by Nikhil D Jonathan and Dr. Vijayalakshmi Iyengar, XIME Bengaluru. Built with Claude (Anthropic). The 600 training companies, the 200 test companies and all ratings are fictional; five real BRSR filers appear in Round 1 for comparison only.
 >
 > Chapters
 > 0:00 What is ESG Decision Desk?
