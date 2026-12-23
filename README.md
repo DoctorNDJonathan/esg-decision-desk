@@ -89,4 +89,4 @@ tests/                 engine tests + headless walkthrough
 - Rudin, C. (2019). Stop explaining black box machine learning models for high stakes decisions. *Nature Machine Intelligence*, 1, 206–215.
 - Wachter, S., Mittelstadt, B. & Russell, C. (2018). Counterfactual explanations without opening the black box. *Harvard Journal of Law & Technology*, 31(2).
 
-Author: Nikhil D Jonathan, XIME Bengaluru · MIT licence
+Author: Nikhil D Jonathan, XIME Bengaluru, in collaboration with Dr. Vijayalakshmi Iyengar, Professor, XIME Bengaluru · MIT licence

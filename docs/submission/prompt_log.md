@@ -1,6 +1,6 @@
 # ESG Decision Desk: Prompt Log
 
-**PromptEd 2026 · Professional Track** · Nikhil D Jonathan, XIME Bengaluru
+**PromptEd 2026 · Professional Track** · Nikhil D Jonathan, XIME Bengaluru, in collaboration with Dr. Vijayalakshmi Iyengar, Professor, XIME Bengaluru
 Live app: https://esg-decision-desk-busvfdtvo37dv2okyd9zjm.streamlit.app/ · Full row-by-row log: `docs/prompt_log.md` in the repository
 
 ## 1. AI models and tools
@@ -29,13 +29,18 @@ Prompts are the instructor's own words, lightly trimmed.
 | 9 | "There should be a leaderboard for the students" | Leaderboard for students and instructor | Ranks on decision quality, accuracy breaks ties, to avoid outcome bias (Baron & Hershey, 1988). |
 | 10 | "What does minimum companies per leaf mean here?" → "yes please" | Plain-language help on depth and leaf-size sliders | Wording follows scikit-learn's definitions (Pedregosa et al., 2011). |
 | 11 | "Get documentation for this ready for the PromptEd submission" | Concept note, teaching note, this log, form answers, demo script | Matched to the PromptEd form; feedback section left for real tester comments. |
+| 12 | "Have the decision tree visual plotted in suitable position" | Round 4 draws the fitted tree (scikit-learn plot_tree) | Depth of the picture capped so boxes stay readable; same splits as the rules text, so no new numbers. |
+| 13 | "Have two scores … predicted score (as-is) and (what-if) … should change as I move the sliders" | What-if shows both scores and a slider for every KPI the tree uses | Root cause found: sliders came from a fixed list, so a tree built on other columns could not move. |
+| 14 | Seven changes: "back button … Ishikawa diagram … univariate, bivariate and heatmap … remove option to choose … linear regression … rules followed where the decision was wrong … iterations = 3 with version control … feature engineering … citation and heatmap" | Tree-only engine and rubric; fishbone and EDA tabs; feature engineering; wrong-decision panel; three attempts with saved versions | New verified check: counting blank KPIs lowers validation RMSE to 8.82 (from 9.00). Tests extended for versions and the Back button. |
+| 15 | "Responsive Ishikawa … add real company information from the BRSR reports … view till the leaf node for 7 depth … statements for executive summary … flip the bar chart … colour change when shock is applied … what-if responsive" | Responsive fishbone; 5 real BRSR filers with links in Round 1; tree to 7 levels; plain-English executive rules; shock colours | Real figures are for comparison only, not training. Screenshots taken on laptop and phone sizes. |
+| 16 | "Package it for now with our plan to scale to real companies when data is received from the NSE" | This refreshed package, with a scale-up plan in the teaching note | NSE's terms forbid automated download, so the plan starts with a permission request. |
 
 ## 3. How outputs were checked
 - **Single source of numbers.** `scripts/verify_numbers.py` writes every figure to `docs/verified_numbers.md/.json`.
-- **46 automated tests**, including a headless walkthrough: careful path 12/12, careless path 1/12.
+- **63 automated tests**, including headless walkthroughs: careful path 12/12, careless path 3 or fewer.
 - **Screenshot review** of every screen after each phase.
 - **Human judgement.** The instructor chose the context, approved each phase, picked the BRSR scope, the login model and the fund name, and merged every pull request.
-- **AI flagged honestly** where results did not match the plan (for example, linear regression beating the tree on validation) instead of tuning them away.
+- **AI flagged honestly** where results did not match the plan (for example, sliders that could not move a tree built on other columns) instead of tuning them away.
 
 ## 4. Reflection
-Building with an AI coding agent was fastest when each phase had written acceptance checks. The checks turned vague goals ("the leak should be tempting") into numbers the AI could test. Next steps: a classroom pilot, a database for class persistence, and ensemble models as an extension round.
+Building with an AI coding agent was fastest when each phase had written acceptance checks. The checks turned vague goals ("the leak should be tempting") into numbers the AI could test. Next steps: real BRSR filers once NSE grants permission or supplies data, a classroom pilot, and a database so classes survive restarts.
