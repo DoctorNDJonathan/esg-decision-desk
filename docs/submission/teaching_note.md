@@ -1,6 +1,6 @@
 # ESG Decision Desk: Teaching Note
 
-**PromptEd 2026 · Professional Track** · Nikhil D Jonathan, XIME Bengaluru, in collaboration with Dr. Vijayalakshmi Iyengar, Professor, XIME Bengaluru
+**PromptEd 2026 · Professional Track** · Co-created by Nikhil D Jonathan and Dr. Vijayalakshmi Iyengar (Professor), XIME Bengaluru
 Live app: https://esg-decision-desk-busvfdtvo37dv2okyd9zjm.streamlit.app/ · Course fit: Business Analytics using Python, decision trees
 
 ## 1. Learning objectives

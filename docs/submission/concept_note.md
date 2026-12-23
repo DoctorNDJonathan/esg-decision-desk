@@ -1,6 +1,6 @@
 # ESG Decision Desk: Concept Note
 
-**PromptEd 2026 · Professional Track** · Nikhil D Jonathan, XIME Bengaluru, in collaboration with Dr. Vijayalakshmi Iyengar, Professor, XIME Bengaluru
+**PromptEd 2026 · Professional Track** · Co-created by Nikhil D Jonathan and Dr. Vijayalakshmi Iyengar (Professor), XIME Bengaluru
 Live app: https://esg-decision-desk-busvfdtvo37dv2okyd9zjm.streamlit.app/ · Source: https://github.com/DoctorNDJonathan/esg-decision-desk
 
 ## 1. The problem addressed
@@ -46,7 +46,7 @@ Live app: https://esg-decision-desk-busvfdtvo37dv2okyd9zjm.streamlit.app/ · Sou
 - **Next: real companies.** NSE's terms forbid automated download of filings [14]. The plan is to ask NSE for written permission or a data file, then retrain on real BRSR filers (see the teaching note). Until data arrive, the companies stay fictional.
 
 ## 6. Feedback received from users who tested the artefact
-- **Dr. Vijayalakshmi Iyengar**, Professor at XIME Bengaluru, who collaborated on the app, reviewed it and suggested adding **real companies**.
+- **Co-creator review.** Dr. Vijayalakshmi Iyengar, Professor at XIME Bengaluru and co-creator of the app, reviewed it and suggested adding **real companies**. This is feedback from within the team, not from an independent tester.
 - **Response so far:** Round 1 now shows real BRSR figures for five listed companies (Infosys, Hindustan Unilever, Cipla, HDFC AMC, UltraTech Cement), each linked to its filing, beside the fictional peers.
 - **Next step:** retrain on real BRSR filers once NSE grants permission or supplies data (plan in the teaching note, section 5).
 

@@ -9,7 +9,7 @@ ESG Decision Desk: a decision-tree regression simulator for ESG fund analytics
 ESG Decision Desk is a free web simulator that teaches decision-tree regression in Python through an ESG investing task. Students play an analyst at Grace Asset Management, a fictional Indian fund house launching an ESG fund under SEBI rules. Using fictional BRSR Core disclosures for 600 companies, with five real filers for comparison, they build a decision-tree regressor that predicts a rating provider's ESG score and shortlist companies scoring 60 or more. Across six CRISP-DM rounds they explore the data, engineer features, and face real traps: a sector confound, blanks that are not random, a leaking column, overfitting and next year's data. Python runs every choice live, the tree is drawn with plain-English rules, and each wrong decision is explained. Students get three attempts, ranked on decision quality. Instructors run a class with a six-character code and add market shocks mid-session. Next, we plan to retrain on real listed companies once NSE grants data access.
 
 ## Credits
-Nikhil D Jonathan, XIME Bengaluru, in collaboration with Dr. Vijayalakshmi Iyengar, Professor, XIME Bengaluru.
+Co-created by Nikhil D Jonathan and Dr. Vijayalakshmi Iyengar (Professor), XIME Bengaluru.
 
 ## Business Management Topic
 Business Analytics (also relevant: Finance)
@@ -37,6 +37,5 @@ Record from `demo_video_script.md`.
 `ESG_Decision_Desk_Prompt_Log.pdf`
 
 ## Before you upload
-- [ ] Add usage totals to the prompt log.
 - [ ] Set `INSTRUCTOR_CODE` in Streamlit secrets.
 - [ ] Check the live link opens in a private window.
