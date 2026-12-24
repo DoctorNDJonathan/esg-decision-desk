@@ -6,7 +6,10 @@
 ESG Decision Desk: a decision-tree regression simulator for ESG fund analytics
 
 ## Brief Description of the Teaching Artefact
-ESG Decision Desk is a free web simulator that teaches decision-tree regression in Python through an ESG investing task. Students play an analyst at Grace Asset Management, a fictional Indian fund house launching an ESG fund under SEBI rules. Using fictional BRSR Core disclosures for 600 companies, they predict a rating provider's ESG score and shortlist companies scoring 60 or more. Across six CRISP-DM rounds they face real analytics traps: a sector confound, data missing not at random, a leaking column, overfitting, a cut-off decision, and next year's data. Python runs every choice live, with "Show me the code" on each screen, and results are revealed on 200 held-back filers. Instructors open a class with a six-character code, add market "shocks" mid-session and see a leaderboard ranked on decision quality. Each student downloads a Colab notebook that reproduces their own results.
+ESG Decision Desk is a free web simulator that teaches decision-tree regression in Python through an ESG investing task. Students play an analyst at Grace Asset Management, a fictional Indian fund house launching an ESG fund under SEBI rules. Using fictional BRSR Core disclosures for 600 companies, with five real filers for comparison, they build a decision-tree regressor that predicts a rating provider's ESG score and shortlist companies scoring 60 or more. Across six CRISP-DM rounds they explore the data, engineer features, and face real traps: a sector confound, blanks that are not random, a leaking column, overfitting and next year's data. Python runs every choice live, the tree is drawn with plain-English rules, and each wrong decision is explained. Students get three attempts, ranked on decision quality. Instructors run a class with a six-character code and add market shocks mid-session. Next, we plan to retrain on real listed companies once NSE grants data access.
+
+## Credits
+Co-created by Nikhil D Jonathan and Dr. Vijayalakshmi Iyengar (Professor), XIME Bengaluru.
 
 ## Business Management Topic
 Business Analytics (also relevant: Finance)
@@ -34,7 +37,5 @@ Record from `demo_video_script.md`.
 `ESG_Decision_Desk_Prompt_Log.pdf`
 
 ## Before you upload
-- [ ] Add real tester feedback to section 6 of the concept note.
-- [ ] Add usage totals to the prompt log.
 - [ ] Set `INSTRUCTOR_CODE` in Streamlit secrets.
 - [ ] Check the live link opens in a private window.
